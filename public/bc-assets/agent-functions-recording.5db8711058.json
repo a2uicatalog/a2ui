@@ -1,0 +1,1004 @@
+{
+ "schema": 1,
+ "kind": "agent-functions-recording",
+ "recorded": "2026-11-28",
+ "note": "Answers of the official-SDK Worker, recorded from a real run in workerd. The page replays them; nothing is sent when it does.",
+ "catalog_id": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+ "worker": {
+  "sdk_package": "@a2ui/agent",
+  "sdk_version": "0.2.1",
+  "runtime": "workerd workerd 2026-04-26, under qemu-x86_64-static",
+  "bundle_sha256": "f632696724d6b6bcc1b80f65f6f12dc3165835ee9dc55f96dd9bb12216f9060c",
+  "source_sha256": {
+   "function-catalog-sdk/sdk-responder.mjs": "5baf927137010bb2c46f753778c5f364a30030756a23e74ca1cbc662cf5cd6f8",
+   "function-catalog-sdk/worker.mjs": "80ddd70997c75f3cc1cacb34981d45a182bcc770f34293a9e793e29d99e856ca",
+   "function-catalog-sdk/cases.mjs": "dc1e69e92a1f657aaf76bb1cd361887f729237003e34f3119938452a831a0f42"
+  }
+ },
+ "reference": {
+  "description": "hand-written responder with no SDK, used as the oracle",
+  "source_sha256": {
+   "function-catalog-handroll/responder.mjs": "b828cf161c11fbdc61e43cbe4397f83aba5f16b3cbacddf12560ab3492e9082a"
+  }
+ },
+ "regions": [
+  {
+   "region_code": "eu-west",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "quote",
+     "functionCallId": "rec-eu-west",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "rec-eu-west",
+     "value": {
+      "region_code": "eu-west",
+      "name": "EU West (Ireland)",
+      "tax_rate_bp": 2000,
+      "egress_per_gb_pence": 7
+     }
+    }
+   }
+  },
+  {
+   "region_code": "us-east",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "quote",
+     "functionCallId": "rec-us-east",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "us-east"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "rec-us-east",
+     "value": {
+      "region_code": "us-east",
+      "name": "US East (Virginia)",
+      "tax_rate_bp": 0,
+      "egress_per_gb_pence": 6
+     }
+    }
+   }
+  },
+  {
+   "region_code": "ap-south",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "quote",
+     "functionCallId": "rec-ap-south",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "ap-south"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "rec-ap-south",
+     "value": {
+      "region_code": "ap-south",
+      "name": "Asia Pacific (Mumbai)",
+      "tax_rate_bp": 1800,
+      "egress_per_gb_pence": 9
+     }
+    }
+   }
+  },
+  {
+   "region_code": "sa-east",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "quote",
+     "functionCallId": "rec-sa-east",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "sa-east"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "rec-sa-east",
+     "value": {
+      "region_code": "sa-east",
+      "name": "South America (Sao Paulo)",
+      "tax_rate_bp": 1700,
+      "egress_per_gb_pence": 12
+     }
+    }
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "valid eu-west",
+   "class": "value",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "value": {
+      "region_code": "eu-west",
+      "name": "EU West (Ireland)",
+      "tax_rate_bp": 2000,
+      "egress_per_gb_pence": 7
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "value": {
+      "region_code": "eu-west",
+      "name": "EU West (Ireland)",
+      "tax_rate_bp": 2000,
+      "egress_per_gb_pence": 7
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "valid us-east",
+   "class": "value",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "us-east"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "value": {
+      "region_code": "us-east",
+      "name": "US East (Virginia)",
+      "tax_rate_bp": 0,
+      "egress_per_gb_pence": 6
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "value": {
+      "region_code": "us-east",
+      "name": "US East (Virginia)",
+      "tax_rate_bp": 0,
+      "egress_per_gb_pence": 6
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "unknown function",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "drop_tables",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "UNKNOWN_FUNCTION",
+      "message": "Unknown agent function 'drop_tables' in catalog 'https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json'."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "UNKNOWN_FUNCTION",
+      "message": "Unknown function 'drop_tables'."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "region mars-1",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "mars-1"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "EXECUTION_ERROR",
+      "message": "Unknown region_code."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Unknown region_code."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "region toString",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "toString"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "EXECUTION_ERROR",
+      "message": "Unknown region_code."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Unknown region_code."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "region __proto__",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "__proto__"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "EXECUTION_ERROR",
+      "message": "Unknown region_code."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Unknown region_code."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "region number",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": 5
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Validation failed for function 'lookup_region_rates': region_code: Expected string, received number"
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Arguments must be exactly {region_code: string}."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "missing arg",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {}
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Validation failed for function 'lookup_region_rates': region_code: Expected string, received undefined"
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Arguments must be exactly {region_code: string}."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "extra arg",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west",
+       "extra": 1
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Validation failed for function 'lookup_region_rates': root: Unrecognized key(s) in object: 'extra'"
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Arguments must be exactly {region_code: string}."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "extra envelope field",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     },
+     "evil": 1
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Unexpected property 'evil' in callAgentFunction payload."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed callAgentFunction (surfaceId/functionCallId)."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "wrong catalog",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://x.example/c.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "UNKNOWN_FUNCTION",
+      "message": "Unknown catalog 'https://x.example/c.json'."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Unknown catalogId."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "__proto__ in args",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s",
+     "functionCallId": "c",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "args": {
+       "region_code": "eu-west",
+       "__proto__": {
+        "x": 1
+       }
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "bad surfaceId",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "<script>",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed callAgentFunction (surfaceId/functionCallId)."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "empty callId",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed callAgentFunction (surfaceId/functionCallId)."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "long callId",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed callAgentFunction (surfaceId/functionCallId)."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "wrong version",
+   "class": "error",
+   "request": {
+    "version": "0.9",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "A renderer message needs version '1.0', not \"0.9\"."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "extra top key",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    },
+    "evil": 1
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "A renderer message carries one message, but this one has callAgentFunction, evil."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "array body",
+   "class": "error",
+   "request": [],
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "null body",
+   "class": "error",
+   "request": null,
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "string body",
+   "class": "error",
+   "request": "hi",
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed envelope."
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "no catalogId",
+   "class": "value",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "args": {
+       "region_code": "eu-west"
+      }
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "value": {
+      "region_code": "eu-west",
+      "name": "EU West (Ireland)",
+      "tax_rate_bp": 2000,
+      "egress_per_gb_pence": 7
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "value": {
+      "region_code": "eu-west",
+      "name": "EU West (Ireland)",
+      "tax_rate_bp": 2000,
+      "egress_per_gb_pence": 7
+     }
+    }
+   },
+   "agree": true
+  },
+  {
+   "name": "extra callFunction key",
+   "class": "error",
+   "request": {
+    "version": "1.0",
+    "callAgentFunction": {
+     "surfaceId": "s1",
+     "functionCallId": "c1",
+     "callFunction": {
+      "@call": "lookup_region_rates",
+      "catalogId": "https://a2uicatalog.ai/catalogue/a2ui-functions-demo-v1.json",
+      "args": {
+       "region_code": "eu-west"
+      },
+      "evil": 1
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Unexpected property 'evil' in callAgentFunction.callFunction."
+     }
+    }
+   },
+   "reference_response": {
+    "version": "1.0",
+    "agentFunctionResponse": {
+     "functionCallId": "c1",
+     "error": {
+      "code": "INVALID_FUNCTION_CALL",
+      "message": "Malformed callFunction."
+     }
+    }
+   },
+   "agree": true
+  }
+ ]
+}
