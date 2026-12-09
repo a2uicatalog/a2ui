@@ -44,6 +44,7 @@ Run (from catalog-rebuild-full, AFTER `cp -r public public-full`):
 import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -93,6 +94,13 @@ WORKSPACE_VERBS_JSON = Path.home() / "a2ui-private" / "mcp-worker" / "src" / "wo
 # (no lift pane, copy-to-clipboard still works).
 LIFT_PANE_HTML = PRIVATE_SPEC / "authoring-lift-pane.html"
 LIFT_PANE_JS = PRIVATE_SPEC / "authoring-lift-pane.js"
+# Optional extra section for What's Cooking, spliced directly under "Currently
+# cooking" (content authored and generated in a2ui-private; absent => the page
+# is byte-identical to a build without this hook). Its linked preview pages
+# (a2ui-private/private-atoms/previews/) are copied into public-full/previews/
+# only — never public/.
+WHATSCOOKING_ATOMS_HTML = PRIVATE_SPEC / "whatscooking-atoms.html"
+PRIVATE_PREVIEWS = Path.home() / "a2ui-private" / "private-atoms" / "previews"
 # What's Cooking's board of in-progress drafts — read-only, best-effort (a
 # malformed draft is skipped with a stderr warning, never crashes this build;
 # create_draft.py already validates YAML at creation time, but this is a
@@ -1437,6 +1445,13 @@ render();
     return _page_shell("Prompt Builder", body, script)
 
 
+def _whatscooking_extra_html():
+    """Optional private fragment for What's Cooking ('' when absent)."""
+    if WHATSCOOKING_ATOMS_HTML.exists():
+        return "\n" + WHATSCOOKING_ATOMS_HTML.read_text(encoding="utf-8")
+    return ""
+
+
 def build_whatscooking_page(archetypes, spec_atoms, current_drafts):
     archetypes_json = json.dumps(archetypes)
     slots_by_key = {key: _slots_html(a, spec_atoms) for key, a in archetypes.items()}
@@ -1450,7 +1465,7 @@ def build_whatscooking_page(archetypes, spec_atoms, current_drafts):
 <div class="section">
   <h2 style="font-size:1.05rem;margin:0 0 12px">Currently cooking ({len(current_drafts)})</h2>
   {_cooking_board_html(current_drafts)}
-</div>
+</div>{_whatscooking_extra_html()}
 <div class="section" style="padding-top:0">
   <h2 style="font-size:1.05rem;margin:24px 0 12px">Start a new draft</h2>
   <div class="picker" id="picker"></div>
@@ -2831,6 +2846,10 @@ def main():
         build_whatscooking_page(archetypes, spec_atoms, current_drafts),
         encoding="utf-8",
     )
+
+    # Optional private previews (non-public atoms) -> public-full/previews/ only.
+    if PRIVATE_PREVIEWS.is_dir():
+        shutil.copytree(PRIVATE_PREVIEWS, ROOT / "public-full" / "previews", dirs_exist_ok=True)
 
     plate_dir = OUTPUT_DIR / "plate"
     plate_dir.mkdir(parents=True, exist_ok=True)
