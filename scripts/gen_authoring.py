@@ -1445,6 +1445,17 @@ render();
     return _page_shell("Prompt Builder", body, script)
 
 
+def _copy_private_previews(src, dst):
+    """Copy the optional private previews dir into public-full/. Symlinks are skipped, never followed
+    (a link inside the private dir must not pull arbitrary files into a deployed tree)."""
+    src = Path(src)
+    if src.is_symlink() or not src.is_dir():
+        return False
+    shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True,
+                    ignore=lambda d, names: [n for n in names if (Path(d) / n).is_symlink()])
+    return True
+
+
 def _whatscooking_extra_html():
     """Optional private fragment for What's Cooking ('' when absent)."""
     if WHATSCOOKING_ATOMS_HTML.exists():
@@ -2848,8 +2859,7 @@ def main():
     )
 
     # Optional private previews (non-public atoms) -> public-full/previews/ only.
-    if PRIVATE_PREVIEWS.is_dir():
-        shutil.copytree(PRIVATE_PREVIEWS, ROOT / "public-full" / "previews", dirs_exist_ok=True)
+    _copy_private_previews(PRIVATE_PREVIEWS, ROOT / "public-full" / "previews")
 
     plate_dir = OUTPUT_DIR / "plate"
     plate_dir.mkdir(parents=True, exist_ok=True)

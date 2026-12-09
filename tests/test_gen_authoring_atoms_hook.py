@@ -42,3 +42,23 @@ def test_present_fragment_spliced_under_currently_cooking(monkeypatch, tmp_path)
 def test_previews_only_copied_to_public_full():
     src = (ROOT / "scripts" / "gen_authoring.py").read_text(encoding="utf-8")
     assert '"public-full" / "previews"' in src
+
+
+def test_previews_copy_skips_symlinks(tmp_path):
+    src, dst, outside = tmp_path / "src", tmp_path / "dst", tmp_path / "outside"
+    (src / "sub").mkdir(parents=True)
+    outside.mkdir()
+    (outside / "secret.txt").write_text("secret")
+    (src / "ok.html").write_text("ok")
+    (src / "sub" / "deep.html").write_text("deep")
+    (src / "link.txt").symlink_to(outside / "secret.txt")
+    (src / "linkdir").symlink_to(outside, target_is_directory=True)
+    assert ga._copy_private_previews(src, dst) is True
+    assert (dst / "ok.html").read_text() == "ok" and (dst / "sub" / "deep.html").exists()
+    assert not (dst / "link.txt").exists() and not (dst / "linkdir").exists()
+    assert not list(dst.rglob("secret.txt"))
+    # a symlinked previews dir itself is not followed either
+    link = tmp_path / "linked"
+    link.symlink_to(src, target_is_directory=True)
+    assert ga._copy_private_previews(link, tmp_path / "dst2") is False and not (tmp_path / "dst2").exists()
+    assert ga._copy_private_previews(tmp_path / "missing", tmp_path / "dst3") is False
