@@ -1,0 +1,519 @@
+/* ==========================================================================
+   gallery.css: the shared stylesheet of the Demo Gallery hub (.demo-hub) and the newer demo pages (.dg).
+   Designed by Argon (Gemini), integrated here. Token-only, unlayered, shipped once as a hashed file (dg_hub.py) and linked from the hub and from every page whose
+   <main> carries .dg. It styles nothing in the site chrome (header, gallery nav, breadcrumb, footer).
+
+   What stays in each page's own module (dg_agentfn.py, later dg_compare.py), scoped by that page's class:
+   - Agent functions (.af): the renderer's primary colour, ol.faces, .sub.
+   - One payload, six renderers (.cmp): its bar, tabs, panel grid, frames, log.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Section A: Hub (.demo-hub)
+   -------------------------------------------------------------------------- */
+.demo-hub {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 24px 0;
+  color: var(--text);
+}
+
+.demo-hub h1 {
+  margin: 0 0 0.5rem;
+}
+
+.demo-hub .ana-intro {
+  max-width: 68ch;
+  margin: 0 0 1.25rem;
+  color: var(--text-2);
+}
+
+.demo-hub .demo-group-title {
+  margin: 2.25rem 0 0.2rem;
+  font-size: 1.3rem;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.demo-hub .demo-group-intro {
+  max-width: 72ch;
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--text-2);
+}
+
+.demo-hub .demo-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+}
+
+.demo-hub .demo-cards > li {
+  display: flex;
+}
+
+.demo-hub .demo-cards a {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.demo-hub .demo-cards a:hover {
+  border-color: var(--accent);
+}
+
+.demo-hub .demo-cards a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.demo-hub .demo-cards h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.demo-hub .demo-cards p {
+  margin: 0 0 1rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.demo-hub .demo-card-meta {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.demo-hub .demo-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.demo-hub .demo-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft-bg);
+  color: var(--accent-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* "Live model" is distinguished from "No model" by a 1px border token as well
+   as its text, never by colour alone and without adding any shadow. */
+.demo-hub .demo-chip-model-live {
+  background: var(--v-find-bg);
+  color: var(--v-find-fg);
+  border: 1px solid var(--v-find-bd);
+  padding: calc(0.15rem - 1px) calc(0.55rem - 1px);
+}
+
+.demo-hub .demo-cat {
+  font-size: 0.82rem;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+/* The one line after the cards that points at the Custom Catalog demos: running text, no card styling. */
+.demo-hub .demo-more {
+  max-width: 72ch;
+  margin: 1.5rem 0 0;
+  font-size: 0.95rem;
+  color: var(--text-2);
+}
+
+.demo-hub .demo-more a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.demo-hub .demo-more a:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 860px) {
+  .demo-hub {
+    padding: 1rem 16px 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Section B: Demo pages (.dg)
+   -------------------------------------------------------------------------- */
+.dg {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px 24px 40px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.dg h1 {
+  font-size: 1.9rem;
+  line-height: 1.2;
+  margin: 0.2rem 0 0.6rem;
+}
+
+.dg h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  margin: 0 0 0.6rem;
+}
+
+.dg h3 {
+  font-size: 1.05rem;
+  line-height: 1.35;
+  margin: 1.2rem 0 0.4rem;
+}
+
+.dg .kind {
+  margin: 0;
+  font: 700 0.8rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.dg .lead {
+  max-width: 72ch;
+  margin: 0 0 0.8rem;
+}
+
+/* Links in running text only: a link that is a direct child of a paragraph, a table cell, a definition, or a list item of a panel or caveats box. The breadcrumb
+   (li > a inside .atom-breadcrumb), the gallery nav, buttons and cards are not matched, so they keep the site's own link style. */
+.dg :is(p, td, dd, .panel li, .rec li) > a:not(.btn) {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dg :is(p, td, dd, .panel li, .rec li) > a:not(.btn):hover {
+  color: var(--accent);
+}
+
+.dg :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Part 4: Status note — plain secondary text before the stage, no tonal box */
+.dg .status-note {
+  max-width: 78ch;
+  margin: 0.75rem 0 1rem;
+  font-size: 0.95rem;
+  color: var(--text-2);
+}
+
+.dg .status-note strong {
+  font-weight: 700;
+  color: var(--text);
+  margin-right: 0.35rem;
+}
+
+.dg .status-note .built {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+/* Part 5: Stage — one frame around controls, status line, and output.
+   Note: :root[data-theme="dark"] .stage forces light tokens inside .stage. */
+.dg .stage {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dg .stage > form {
+  margin: 0 0 12px;
+}
+
+.dg .stage > form label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+.dg .stage > form .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dg .stage > form input[type="text"] {
+  flex: 1 1 280px;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.dg .stage > form button {
+  min-height: 2.75rem;
+  padding: 10px 18px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-contrast);
+  background: #0b5cc7;
+  border: 1px solid #0b5cc7;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.dg .stage > form button[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Status line inside stage: takes zero height when empty */
+.dg .status {
+  margin: 0 0 10px;
+  max-width: 78ch;
+  font-size: 0.95rem;
+  color: var(--text-2);
+}
+
+.dg .status:empty {
+  display: none;
+  margin: 0;
+}
+
+/* Drawing output box inside the stage on Describe and draw. It reserves 4:3 so nothing shifts when frames arrive; capped at 480px so the empty box does not
+   fill a desktop screen before anything is drawn. */
+.dg .stage-canvas {
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.dg .stage-canvas svg {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.dg .empty {
+  color: var(--text-muted);
+  margin: 0;
+  padding: 12px;
+  text-align: center;
+}
+
+/* Agent functions mount scope inside .stage: no second border or padding */
+.dg .stage .a2ui-mount-scope {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* Part R: Review note — dashed border, no fill, placed below the stage */
+.dg .review-note {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 0.92rem;
+}
+
+.dg .review-note strong {
+  font-weight: 700;
+  color: var(--text);
+  margin-right: 0.35rem;
+}
+
+/* Part 6: Caveats — the only tonal box on the page (.rec) */
+.dg .rec {
+  margin: 18px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.dg .rec strong {
+  display: block;
+}
+
+.dg .rec h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.4rem;
+}
+
+.dg .rec ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.3rem;
+}
+
+.dg .rec li {
+  margin: 0.4rem 0;
+  max-width: 78ch;
+}
+
+/* Part 7: Panels — flat surface, 1px border, no shadow */
+.dg .panel {
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.dg .panel p {
+  max-width: 78ch;
+}
+
+.dg .panel ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.3rem;
+}
+
+.dg .panel li {
+  margin: 0.5rem 0;
+  max-width: 78ch;
+}
+
+/* Tables & wide-table scroll wrapper with visible scroll cue on narrow screens */
+.dg .table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-top: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent),
+    linear-gradient(to left, var(--surface) 30%, transparent) 100% 0,
+    radial-gradient(farthest-side at 0 50%, var(--border-strong), transparent),
+    radial-gradient(farthest-side at 100% 50%, var(--border-strong), transparent) 100% 0;
+  background-repeat: no-repeat;
+  background-color: var(--surface);
+  background-size: 2.5rem 100%, 2.5rem 100%, 0.75rem 100%, 0.75rem 100%;
+  background-attachment: local, local, scroll, scroll;
+}
+
+.dg .table-scroll:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dg table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 30rem;
+  font-size: 0.95rem;
+}
+
+.dg caption {
+  text-align: left;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  padding: 8px 10px 6px;
+}
+
+.dg th,
+.dg td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.dg tbody tr:last-child th,
+.dg tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dg code {
+  font-size: 0.9em;
+  word-break: break-word;
+}
+
+/* Verdict badges for One payload, six renderers */
+.dg .cmp-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid var(--border-strong);
+}
+
+.dg .cmp-badge.same {
+  background: var(--v-pass-bg);
+  color: var(--v-pass-fg);
+  border-color: var(--v-pass-bd);
+}
+
+/* "converted" uses the amber --v-find-* tokens, not --v-diff-*: --v-diff-fg is red in the dark theme and a conversion is not an error. */
+.dg .cmp-badge.conv {
+  background: var(--v-find-bg);
+  color: var(--v-find-fg);
+  border-color: var(--v-find-bd);
+}
+
+/* Part 8: Trailing link back to the Custom Catalog */
+.dg .dg-back {
+  margin: 24px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 860px) {
+  .dg {
+    padding: 12px 16px 32px;
+  }
+  .dg .stage {
+    padding: 12px;
+  }
+}
+
+/* Inside a scrolling table, an identifier stays whole; the wrapper scrolls instead of breaking it mid-word. */
+.dg .table-scroll code {
+  white-space: nowrap;
+  word-break: normal;
+}
