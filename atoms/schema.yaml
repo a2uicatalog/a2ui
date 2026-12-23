@@ -11512,7 +11512,7 @@ blocks:
     license: MIT
 - type: motion_chart
   stage: preview
-  description: 'Data that draws itself as p goes 0 to 1: bars that grow in turn with their values, a line that draws with its points and an area fade, or a donut that fills segment by segment with the total in the middle. Up to 8 non-negative values. Plain CSS and SVG, no script; standalone it renders the finished chart. Use inside a motion_timeline. For an interactive chart, use chartjs_bar, chartjs_line or chartjs_pie; for a single ring value, donut_stat or progress_ring.'
+  description: 'Data that draws itself as p goes 0 to 1: bars that grow in turn with their values, a line that draws with its points and an area fade, or a donut that fills segment by segment with the total in the middle. Up to 8 values; figures below zero are drawn below the line, and a donut given any becomes bars. Plain CSS and SVG, no script; standalone it renders the finished chart. Use inside a motion_timeline. For an interactive chart, use chartjs_bar, chartjs_line or chartjs_pie; for a single ring value, donut_stat or progress_ring.'
   compact_description: bar, line or donut chart that draws itself
   surfaces:
     works_on:
@@ -11531,7 +11531,7 @@ blocks:
       reason: CSS custom properties, clamp(), calc() and color-mix() are not supported in email clients
   fields:
     kind: '"bars" | "line" | "donut" (optional, default "bars")'
-    data: 'array (max 8) of numbers or {value, label?}. Negative or non-numeric entries are dropped. label max 14.'
+    data: 'array (max 8) of numbers or {value, label?}. Figures below zero are drawn below the line; non-numeric entries are dropped. Values show up to 3 decimals. label max 14.'
     title: 'string (optional, max 40).'
     unit: 'string (optional, max 6). Appended to values, e.g. % or k.'
     height: 'integer (optional). Bars height or donut size px, 80-800. Default 260.'

@@ -263,7 +263,9 @@ PAYLOADS = {
     "motion_image": [{}, {"url": "https://example.com/a.jpg", "mode": "kenburns", "zoom": 1.4, "pan_x": 10, "pan_y": -8, "ratio": "4:3", "radius": 24, "caption": "A <b>photo</b>", "alt": "x"}, {"mode": "parallax", "layers": [{"url": "https://example.com/1.png", "depth": 0.2}, {"url": "/img/2.png", "depth": 1}, "junk", {"url": "javascript:alert(1)"}, {"url": "https://x.y/a\" onerror=\"alert(1)"}, {}, {}, {}], "ratio": "1:1"},
                      {"mode": "polaroid", "url": "data:image/png;base64,iVBORw0KGgo=", "caption": "Day 1"}, {"url": "javascript:alert(1)", "mode": "toString", "ratio": "x", "zoom": 99, "pan_x": "x", "radius": 9999, "accent": "red;x"}, {"url": "//evil.com/x.png"}],
     "motion_chart": [{}, {"kind": "line", "data": [3, {"value": 9, "label": "Q2 <b>"}, 5, 7], "title": "Growth", "unit": "%", "accent": "#ff6a2b"}, {"kind": "donut", "data": [{"value": 30, "label": "a"}, {"value": 20}, 10, 40, 5], "accent2": "#2ac4ce"},
-                      {"kind": "bars", "data": [1, -5, "x", None, True, {"value": 1e300}, {"label": "no value"}, 4, 4, 4, 4, 4], "height": 9999, "size": "x", "unit": "x" * 20}, {"data": "no", "kind": "constructor"}, {"kind": "donut", "data": [0, 0]}, {"kind": "line", "data": [5]}],
+                      {"kind": "bars", "data": [1, -5, "x", None, True, {"value": 1e300}, {"label": "no value"}, 4, 4, 4, 4, 4], "height": 9999, "size": "x", "unit": "x" * 20}, {"data": "no", "kind": "constructor"}, {"kind": "donut", "data": [0, 0]}, {"kind": "line", "data": [5]},
+                     {"data": [{"value": -3, "label": "Jan"}, 5.25, 9]}, {"data": [-3, -5, -1.5], "accent2": "#2ac4ce"}, {"kind": "line", "data": [-3, 5, 9]}, {"kind": "line", "data": [-3, -5]}, {"kind": "donut", "data": [30, -5]},
+                     {"data": ["x", None]}, {"data": [0.1, 0.2, 8.5, 7.125, 1e300, -1e300]}, {"kind": "donut", "data": [0.1, 0.2]}],
     "motion_lower_third": [{}, {"name": "Ada <b>", "role": "Mathematician", "size": 60, "accent": "#ff6a2b", "color": "#fff", "fill": "#112233"}, {"name": 5, "role": "x" * 100, "size": 9999, "fill": "url(x)"}],
     "motion_wave": [{}, {"bars": 48, "height": 200, "gap": 6, "accent": "#ff6a2b", "accent2": "#2ac4ce"}, {"bars": 9999, "height": "x", "gap": -3, "accent": "red;x"}],
     "motion_repeat": [{}, {"blocks": [{"type": "motion_pill", "text": "Hi"}], "copies": 8, "dx": 5, "dy": 3, "rotate": 20, "scale": 0.85}, {"blocks": "no", "copies": 9999, "dx": "x", "scale": 99}, {"blocks": [{"type": "no_such_atom"}]}, {"blocks": [{"type": "motion_text", "id": "t", "text": "x"}], "copies": 3}],
@@ -706,6 +708,24 @@ def test_motion_counter_counts_from_a_start_value():
 
 
 @browser
+def test_motion_chart_never_invents_drops_or_rounds_a_figure():
+    def words(**b):
+        return re.sub(r"<[^>]+>", "|", _py(dict(b, type="motion_chart"))).split("|")
+    w = words(data=[-3, -5, -1])
+    assert [x for x in w if x in ("-3", "-5", "-1")] == ["-3", "-5", "-1"] and not {"40", "70", "55"} & set(w)
+    assert {"-3", "5", "9"} <= set(words(data=[-3, 5, 9])) and {"30", "-5"} <= set(words(kind="donut", data=[30, -5]))
+    assert {"8.5", "9", "7.125"} <= set(words(data=[8.5, 9, 7.125]))
+    assert "0" in words(kind="donut", data=[0, 0]) and "1" not in words(kind="donut", data=[0, 0])
+    assert "0.3" in words(kind="donut", data=[0.1, 0.2])
+    assert "No figures to show" in words(data=["x"]) and "40" in words()          # the sample chart shows only when no data is given
+
+
+def test_motion_rail_last_stop_is_full_at_the_end():
+    for n in range(2, 7):
+        us = re.findall(r"--u:clamp\(0,calc\(var\(--p,1\)\*(\d+) - (-?[\d.]+) \),1\)", _py({"type": "motion_rail", "steps": ["s%d" % i for i in range(n)]}))
+        assert len(us) == n and all(int(k) - float(o) >= 1 for k, o in us) and float(us[-1][1]) > 0
+
+
 def test_motion_shape_draws_with_progress():
     kids = [{"type": "motion_shape", "id": "bar", "shape": "rect", "place": {"x": 5, "y": 5, "w": 50, "h": 10}},
             {"type": "motion_shape", "id": "ring", "shape": "ring", "thickness": 8, "place": {"x": 5, "y": 30, "w": 20, "h": 36}}]

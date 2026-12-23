@@ -31815,6 +31815,16 @@ def _mo_fmt(v, dec, pre, suf):
     return ('-' if x < 0 and n > 0 else '') + pre + g + ('.' + fp if dec > 0 else '') + suf
 
 
+def _mo_dec(v):
+    """The decimals a figure needs to be shown as given: 0 to 3."""
+    m = 1
+    for d in range(3):
+        if abs(v * m - math.floor(v * m + 0.5)) < 1e-6:
+            return d
+        m *= 10
+    return 3
+
+
 def _mo_num(v, dflt):
     if isinstance(v, bool) or v is None:
         return dflt
@@ -34298,7 +34308,7 @@ def _render_motion_rail(b: dict) -> str:
     n, size, acc, out = len(st), _ff_int(b.get('size'), 16, 8, 60), _mo_ink(b, 'accent', 'var(--mt-acc,#38bdf8)'), ''
     for i, t in enumerate(st):
         x = _ff_num(int(math.floor(i * 1000 / (n - 1))) / 10, 0, 0, 100, 1)
-        out += ('<div style="--u:clamp(0,calc(var(--p,1)*' + str(n - 1) + ' - ' + _ff_num(i - 0.0001, 0, -1, 10, 4) + ' ),1);position:absolute;left:' + x + '%;top:0;transform:translateX(-50%);text-align:center;">'
+        out += ('<div style="--u:clamp(0,calc(var(--p,1)*' + (str((n - 1) * 4) + ' - ' + str((n - 1) * 4 - 1) if i == n - 1 else str(n - 1) + ' - ' + _ff_num(i - 0.0001, 0, -1, 10, 4)) + ' ),1);position:absolute;left:' + x + '%;top:0;transform:translateX(-50%);text-align:center;">'
                 + '<div style="width:0.9em;height:0.9em;margin:0 auto;border-radius:50%;box-sizing:border-box;border:2px solid ' + acc + ';background:color-mix(in srgb,' + acc + ' calc(var(--u)*100%),transparent);"></div>'
                 + '<div style="margin-top:0.7em;white-space:nowrap;font-weight:700;opacity:calc(0.4 + 0.6*var(--u));">' + _cv_esc(t) + '</div></div>')
     return ('<div style="position:relative;width:100%;padding:0 4em;box-sizing:border-box;font-family:' + _MO_SANS + ';font-size:' + str(size) + 'px;color:var(--mt-ink,#4878a8);height:4.4em;">'
@@ -34359,57 +34369,75 @@ def _render_motion_image(b: dict) -> str:
 
 def _render_motion_chart(b: dict) -> str:
     kind = _mo_own(_MO_CHART, b.get('kind'), 'bars')
-    pts = []
-    for it in (b.get('data') if isinstance(b.get('data'), list) else []):
+    src, pts = b.get('data') if isinstance(b.get('data'), list) else [], []
+    for it in src:
         if len(pts) >= 8:
             break
         obj = isinstance(it, dict)
         v = it.get('value') if obj else it
-        if not _mo_num_ok(v) or v < 0:
+        if not _mo_num_ok(v):
             continue
-        pts.append((min(v, 1e9), _cv_str(it.get('label'), 14) if obj else ''))
-    if not pts:
+        pts.append((max(-1e9, min(v, 1e9)), _cv_str(it.get('label'), 14) if obj else ''))
+    if not pts and not src:
         pts = [(40, 'A'), (70, 'B'), (55, 'C')]
     n = len(pts)
-    mx, tot = max([v for v, _ in pts] + [0]), sum(v for v, _ in pts)
+    mx, mn, tot = max([v for v, _ in pts] + [0]), min([v for v, _ in pts] + [0]), 0
+    for v, _ in pts:      # added one by one, as the JavaScript twin does (sum() is more exact from Python 3.12 on)
+        tot += v
     size, acc, acc2, unit, title = _ff_int(b.get('size'), 18, 8, 60), _mo_ink(b, 'accent', 'var(--mt-acc,#38bdf8)'), _mo_ink(b, 'accent2', ''), _cv_str(b.get('unit'), 6), _cv_str(b.get('title'), 40)
-    if mx <= 0:
-        mx = 1
-    if tot <= 0:
-        tot = 1
+    span, whole = mx - mn, tot if tot > 0 else 1
+    if span <= 0:
+        span = 1
+    if mn < 0 and kind == 'donut':
+        kind = 'bars'   # a share of a whole cannot be below zero
     lab = _cv_str(b.get('label'), 80) or title or 'Chart'
     body = ''
-    if kind == 'bars':
+    if not n:
+        body = '<div style="padding:1.5em 0;color:var(--mt-mute,#94a3b8);">No figures to show</div>'
+    elif kind == 'bars' and mn < 0:
+        zero, under = _ff_num(-mn / span * 100, 0, 0, 100, 1), _ff_num(mx / span * 100, 0, 0, 100, 1)
         for i, (v, l) in enumerate(pts):
-            h = _ff_num(v / mx * 100, 0, 0, 100, 1)
+            neg, hb = v < 0, _ff_num(abs(v) / span * 100, 0, 0, 100, 1)
+            side, start, col = 'top' if neg else 'bottom', under if neg else zero, acc2 if (acc2 and i % 2) else acc
+            body += ('<div style="--u:clamp(0,calc(var(--p,1)*' + str(n + 1) + ' - ' + str(i) + '),1);flex:1;position:relative;min-width:0;height:100%;">'
+                     + '<div style="position:absolute;left:15%;width:70%;' + side + ':' + start + '%;height:calc(' + hb + '%*var(--u));background:' + col + ';border-radius:' + ('0 0 0.3em 0.3em' if neg else '0.3em 0.3em 0 0') + ';"></div>'
+                     + '<div style="position:absolute;left:0;right:0;' + side + ':calc(' + start + '% + ' + hb + '%*var(--u));margin-' + side + ':0.3em;text-align:center;line-height:1.2;font-weight:700;opacity:var(--u);">' + _cv_esc(_mo_fmt(v, _mo_dec(v), '', unit)) + '</div>'
+                     + '<div style="position:absolute;left:0;right:0;top:100%;margin-top:2em;text-align:center;line-height:1.2;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _cv_esc(l) + '</div></div>')
+        body = ('<div style="height:' + str(_ff_int(b.get('height'), 260, 80, 800)) + 'px;box-sizing:border-box;padding:1.6em 0 3em;"><div style="position:relative;display:flex;gap:2%;height:100%;">'
+                + '<div style="position:absolute;left:0;right:0;bottom:' + zero + '%;height:2px;margin-bottom:-1px;background:' + _MO_MIX_LINE + ';"></div>' + body + '</div></div>')
+    elif kind == 'bars':
+        for i, (v, l) in enumerate(pts):
+            h = _ff_num(v / span * 100, 0, 0, 100, 1)
             col = acc2 if (acc2 and i % 2) else acc
             body += ('<div style="--u:clamp(0,calc(var(--p,1)*' + str(n + 1) + ' - ' + str(i) + '),1);flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;height:100%;">'
-                     + '<div style="margin-bottom:0.3em;font-weight:700;opacity:var(--u);">' + _cv_esc(_mo_fmt(v, 0, '', unit)) + '</div>'
+                     + '<div style="margin-bottom:0.3em;font-weight:700;opacity:var(--u);">' + _cv_esc(_mo_fmt(v, _mo_dec(v), '', unit)) + '</div>'
                      + '<div style="width:70%;height:calc(' + h + '%*var(--u)*0.8);background:' + col + ';border-radius:0.3em 0.3em 0 0;"></div>'
                      + '<div style="margin-top:0.5em;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _cv_esc(l) + '</div></div>')
         body = '<div style="display:flex;align-items:flex-end;gap:2%;height:' + str(_ff_int(b.get('height'), 260, 80, 800)) + 'px;padding-top:1.5em;border-bottom:2px solid ' + _MO_MIX_LINE + ';">' + body + '</div>'
     elif kind == 'line':
         W, H, d, dots = 400, 200, '', ''
+        base = _ff_num(H - 10 + mn / span * (H - 30), 0, 0, H, 1) if mn < 0 else str(H)
         for i, (v, _l) in enumerate(pts):
             x = int(math.floor(i * W * 10 / (n - 1))) / 10 if n > 1 else W / 2
-            y = _ff_num(H - 10 - v / mx * (H - 30), 0, 0, H, 1)
+            y = _ff_num(H - 10 - (v - mn) / span * (H - 30), 0, 0, H, 1)
             xs = _ff_num(x, 0, 0, W, 1)
             d += (' L ' if i else 'M ') + xs + ' ' + y
             dots += '<circle cx="' + xs + '" cy="' + y + '" r="5" style="fill:' + acc + ';transform-box:fill-box;transform-origin:center;transform:scale(clamp(0,calc(var(--p,1)*' + str(n + 1) + ' - ' + str(i) + '),1));"/>'
-        area = d + ' L ' + _ff_num(W if n > 1 else W / 2, 0, 0, W, 1) + ' ' + str(H) + ' L ' + _ff_num(0 if n > 1 else W / 2, 0, 0, W, 1) + ' ' + str(H) + ' Z'
+        area = d + ' L ' + _ff_num(W if n > 1 else W / 2, 0, 0, W, 1) + ' ' + base + ' L ' + _ff_num(0 if n > 1 else W / 2, 0, 0, W, 1) + ' ' + base + ' Z'
         body = ('<svg viewBox="0 0 ' + str(W) + ' ' + str(H) + '" width="100%" aria-hidden="true" style="display:block;overflow:visible;">'
+                + ('<line x1="0" y1="' + base + '" x2="' + str(W) + '" y2="' + base + '" style="stroke:' + _MO_MIX_LINE + ';stroke-width:2;"/>' if mn < 0 else '')
                 + '<path d="' + area + '" style="fill:' + acc + ';opacity:calc(0.18*clamp(0,calc(var(--p,1) - 0.5)*2,1));"/>'
                 + '<path d="' + d + '" pathLength="1" style="fill:none;stroke:' + acc + ';stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:calc(1 - clamp(0,var(--p,1),1));"/>' + dots + '</svg>')
     else:
         cum, segs = 0.0, ''
         cols = [acc, acc2 or 'color-mix(in srgb,' + acc + ' 55%,#fff)', 'color-mix(in srgb,' + acc + ' 35%,#0b0712)', 'color-mix(in srgb,' + acc + ' 70%,#ff3d81)']
         for i, (v, _l) in enumerate(pts):
-            share = v / tot
+            share = v / whole
             c0, sh = _ff_num(cum, 0, 0, 1, 4), _ff_num(share, 0, 0, 1, 4)
             segs += ('<circle cx="60" cy="60" r="44" pathLength="1" style="fill:none;stroke:' + cols[i % 4] + ';stroke-width:16;stroke-dasharray:calc(clamp(0,calc(var(--p,1) - ' + c0 + '),' + sh + ')) 1;stroke-dashoffset:-' + c0 + ';transform:rotate(-90deg);transform-origin:60px 60px;"/>')
             cum += share
         body = ('<svg viewBox="0 0 120 120" width="' + str(_ff_int(b.get('height'), 260, 80, 800)) + '" aria-hidden="true" style="display:block;margin:0 auto;max-width:100%;">' + segs
-                + '<text x="60" y="60" text-anchor="middle" dominant-baseline="central" style="font-family:' + _MO_SANS + ';font-size:16px;font-weight:800;fill:var(--mt-ink,#4878a8);">' + _cv_esc(_mo_fmt(tot, 0, '', unit)) + '</text></svg>')
+                + '<text x="60" y="60" text-anchor="middle" dominant-baseline="central" style="font-family:' + _MO_SANS + ';font-size:16px;font-weight:800;fill:var(--mt-ink,#4878a8);">' + _cv_esc(_mo_fmt(tot, _mo_dec(tot), '', unit)) + '</text></svg>')
     return ('<div role="img" aria-label="' + _cv_esc(lab) + '" style="width:100%;font-family:' + _MO_SANS + ';font-size:' + str(size) + 'px;color:var(--mt-ink,#4878a8);">'
             + ('<div style="font-weight:800;margin-bottom:0.4em;">' + _cv_esc(title) + '</div>' if title else '') + body + '</div>')
 
