@@ -1574,8 +1574,8 @@
   "kind": "bar",
   "label_kind": "label",
   "key": "steps[].label",
-  "py_sha": "a9b1504086f9ebd53a8966ba9173328a145b19842315b9f1607051d7a66617b8",
-  "gas_sha": "ccd1f7847da45ab4269cc659e44eeda1f0c8096da6fb8773950e569890943518",
+  "py_sha": "e56010cb483cb3d2ef8e8ffd5d351a4cb01551b6367d3318c7eee20d8f5541a3",
+  "gas_sha": "aa2cad8198316a992f34b1b6fce199e9572eb3b772330652dd992d02b5de81dd",
   "parity": false
  },
  "counter_group": {
@@ -5285,8 +5285,8 @@
   "kind": "node",
   "label_kind": "label",
   "key": "data[].id",
-  "py_sha": "33a37ece41d267705db7820b3c0ef32077f897612825ef45f2b956f81cff5a6c",
-  "gas_sha": "3115ad1f243f284ccca22b6409b05c0e5908be16465908881e68832a1732feae",
+  "py_sha": "3bda065628705c89ac38ce44e3a0f9be4466ca4e54346a860f9d86f5acc68dec",
+  "gas_sha": "36d39b81c205ec48cb32ce4a13d18edfedca6fb88ef1b0bd3a9f807a611e2051",
   "parity": false
  },
  "quadrant": {
@@ -9130,8 +9130,8 @@
   "kind": "node",
   "label_kind": "label",
   "key": "rating",
-  "py_sha": "b48dcbb58e2f66c0617477ab5ae802330bcbaa0afa037f25468a170e2d3a0394",
-  "gas_sha": "b48dcbb58e2f66c0617477ab5ae802330bcbaa0afa037f25468a170e2d3a0394",
+  "py_sha": "64e28fb17a013aa017e4adc11960c2e2098bfd94deb38a3b85c6745e9d237c1f",
+  "gas_sha": "64e28fb17a013aa017e4adc11960c2e2098bfd94deb38a3b85c6745e9d237c1f",
   "parity": true
  },
  "social_proof_banner": {

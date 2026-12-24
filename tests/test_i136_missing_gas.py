@@ -152,3 +152,9 @@ def test_chat_card_atoms_are_declared_server_only():
     for t in ("service_status_board", "incident_log", "stat_pulse", "weather_now", "weather_outlook"):
         works = schema[t]["surfaces"]["works_on"]
         assert works == ["google-chat-chromium-render"], (t, works)
+
+
+def test_a_verdict_not_given_or_not_known_gets_no_mark(core_js):
+    b = {"type": "verdict_checklist", "items": [{"label": "none"}, {"label": "unk", "verdict": "untested"}, {"label": "n", "verdict": "No"}]}
+    for h in (_py_fresh(b), _gas_isolated(core_js, [b])[0]):
+        assert h.count("\u2717") == 1 and h.count("background:transparent") == 2

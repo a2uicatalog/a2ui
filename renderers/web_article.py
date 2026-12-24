@@ -1719,7 +1719,8 @@ def _render_rating_stars(b: dict) -> str:
             stars += ('<button type="button" data-n="' + str(i) + '" aria-label="Rate ' + str(i) + ' of ' + str(mx) + '" aria-pressed="'
                       + ('true' if i <= full else 'false') + '" onclick="' + _C136_STAR_JS + '" style="background:none;border:0;padding:0;margin:0;font:inherit;cursor:pointer;color:' + col + ';">&#9733;</button>')
         else:
-            stars += '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>'
+            stars += (_part_star(rating - full, '#facc15', '#d1d5db', '') if i == full + 1 and rating > full
+                      else '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>')
     num = '<span style="font-size:0.85rem;color:#374151;margin-left:6px;">' + _c136_fmt(rating) + '</span>'
     wrap = ('<div role="group" aria-label="Rate' + (': ' + _cv_esc(label) if label else '') + '">' if inter else
             '<div role="img" aria-label="Rating: ' + _c136_fmt(rating) + ' of ' + str(mx) + '">')
@@ -2831,6 +2832,12 @@ def _render_css_slide_panel(b: dict) -> str:
             f'border-left:3px solid #374151;font-size:0.85rem;">{content}</div>'
             f'</div>')
 
+def _part_star(frac, on, off, size):
+    """A star filled to its own fraction. Twin of _partStar in atom.gs."""
+    return ('<span aria-hidden="true" style="position:relative;display:inline-block;color:' + off + ';' + size + '">★<span style="position:absolute;left:0;top:0;overflow:hidden;width:'
+            + str(int(frac * 100 + 0.5)) + '%;color:' + on + ';">★</span></span>')
+
+
 def _render_testimonial_card(b: dict) -> str:
     """Customer testimonial with quote, star rating, avatar, author, and title."""
     import html as _h
@@ -2838,12 +2845,13 @@ def _render_testimonial_card(b: dict) -> str:
     author_name  = b.get("author_name", b.get("author", ""))
     author_title = b.get("author_title", b.get("company", b.get("role", "")))
     avatar_url   = b.get("author_avatar_url", b.get("avatar", ""))
-    rating       = int(b.get("rating", 0))
+    rating       = min(5.0, max(0.0, float(_num_loose(b.get("rating")) or 0)))
 
     stars_html = (
         '<div style="margin-bottom:12px;">'
-        + "".join('<span style="color:#facc15;font-size:1rem;">★</span>' for _ in range(rating))
-        + "".join('<span style="color:#d1d5db;font-size:1rem;">★</span>' for _ in range(5 - rating))
+        + "".join('<span style="color:#facc15;font-size:1rem;">★</span>' if i <= rating
+                  else _part_star(rating - i + 1, '#facc15', '#d1d5db', 'font-size:1rem;') if i - 1 < rating
+                  else '<span style="color:#d1d5db;font-size:1rem;">★</span>' for i in range(1, 6))
         + '</div>'
     ) if rating else ""
 
@@ -5020,7 +5028,7 @@ def _render_punch_card(b: dict) -> str:
                 continue
 
             weight = (val - mn) / rng if rng > 0 else 0.5
-            r = 3.0 + weight * 10.0
+            r = 13.0 * (val / mx) ** 0.5  # the area of a dot is its figure: twice the commits, twice the ink
             opacity = 0.3 + weight * 0.7
             glow_attr = f' filter="url(#{uid}_glow)"' if weight > 0.6 else ""
             r_str = _fixed_str(r, 1)
@@ -12711,11 +12719,14 @@ def _render_metric_delta(b: dict) -> str:
     return f'<div data-cb="node" data-key="{_ck(b.get("label"), "metric_delta")}"' + res[4:]
 
 def _render_review_callout(b: dict) -> str:
-    rating, max_r = round(b.get("rating",5)), b.get("max_rating",5)
-    stars = "".join(f'<span style="color:{"#fbbf24" if i<=rating else "#e5e7eb"};">★</span>' for i in range(1,max_r+1))
+    given, max_r = _num_loose(b.get("rating")), b.get("max_rating",5)
+    rating = max(0.0, float(given or 0))
+    stars = "" if given is None else "".join(_part_star(rating - i + 1, '#fbbf24', '#e5e7eb', '') if i - 1 < rating < i
+                                             else f'<span style="color:{"#fbbf24" if i<=rating else "#e5e7eb"};">★</span>' for i in range(1,max_r+1))
+    stars_row = f'<div style="margin-bottom:10px;">{stars}</div>' if stars else ""
     product = f'<div style="font-size:.75rem;font-weight:600;color:var(--muted,#5f6368);text-transform:uppercase;margin-bottom:8px;">{_cv_esc(b.get("product_name",""))}</div>' if b.get("product_name") else ""
     author  = f'<div style="margin-top:10px;font-size:.8rem;font-weight:600;color:var(--muted,#5f6368);">— {_cv_esc(b.get("author_name",""))}</div>' if b.get("author_name") else ""
-    return f'<div data-cb="node" data-key="{_ck(b.get("author_name"), "review_callout")}" style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:20px;border:1px solid #e5e7eb;border-radius:10px;">{product}<div style="margin-bottom:10px;">{stars}</div><blockquote style="margin:0;font-size:.9rem;line-height:1.6;font-style:italic;">"{_cv_esc(b.get("review_text",""))}"</blockquote>{author}</div>'
+    return f'<div data-cb="node" data-key="{_ck(b.get("author_name"), "review_callout")}" style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:20px;border:1px solid #e5e7eb;border-radius:10px;">{product}{stars_row}<blockquote style="margin:0;font-size:.9rem;line-height:1.6;font-style:italic;">"{_cv_esc(b.get("review_text",""))}"</blockquote>{author}</div>'
 
 def _svg_sparkline(b: dict) -> str:
     data = b.get("data", [])
@@ -12775,7 +12786,17 @@ def _render_conversion_funnel(b: dict) -> str:
         opacity = max(0.3, 1 - i*0.12)
         conv = f"{val/float(steps[i-1].get('value',1))*100:.0f}% of prev" if i > 0 else ""
         s_key = _cv_esc(str(s.get("stage") or s.get("label", "")))
-        html += f'<div data-cb="bar" data-key="{s_key}" style="text-align:center;margin-bottom:4px;"><div style="display:inline-block;width:{pct:.0f}%;background:{_cv_esc(accent)};opacity:{opacity:.2f};color:#fff;padding:8px 12px;border-radius:4px;font-size:.85rem;font-weight:600;min-width:140px;">{_cv_esc(s.get("stage") or s.get("label",""))} — {_cv_esc(s.get("value",""))}</div>{"<div style=font-size:.72rem;color:var(--muted,#5f6368);margin-top:2px>"+conv+"</div>" if conv else ""}</div>'
+        # a bar is as long as its figure: one too short to hold its words has them beside it, never a wider bar
+        if pct < 30:
+            words = f'{_cv_esc(s.get("stage") or s.get("label",""))} — {_cv_esc(s.get("value",""))}'
+            conv_html = "<div style=font-size:.72rem;color:var(--muted,#5f6368);margin-top:2px>" + conv + "</div>" if conv else ""
+            html += ('<div data-cb="bar" data-key="' + s_key + '" style="text-align:center;margin-bottom:4px;">'
+                     + '<div style="display:grid;grid-template-columns:1fr ' + _fixed_str(max(0, pct), 2) + '% 1fr;column-gap:8px;align-items:center;font-size:0.85rem;font-weight:600;">'
+                     + '<div style="grid-column:2;background:' + _cv_esc(accent) + f';opacity:{opacity:.2f};padding:8px 0;border-radius:4px;">&#8203;</div>'
+                     + '<span style="grid-column:3;text-align:left;">' + words + '</span></div>'
+                     + conv_html + '</div>')
+            continue
+        html += f'<div data-cb="bar" data-key="{s_key}" style="text-align:center;margin-bottom:4px;"><div style="display:inline-block;width:{pct:.0f}%;background:{_cv_esc(accent)};opacity:{opacity:.2f};color:#fff;padding:8px 12px;border-radius:4px;font-size:.85rem;font-weight:600;">{_cv_esc(s.get("stage") or s.get("label",""))} — {_cv_esc(s.get("value",""))}</div>{"<div style=font-size:.72rem;color:var(--muted,#5f6368);margin-top:2px>"+conv+"</div>" if conv else ""}</div>'
     return f'<div style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px;">{title}{html}</div>'
 
 # ─── stacked_area `offset` and `layout` (2026-10-21): the default layout is a real SVG area chart (D22); `layout: "bars"` keeps the CSS bar list below; `offset` (I49) "expand" | "silhouette" | "wiggle" reshapes the chart ───
@@ -15914,12 +15935,12 @@ def _render_star_rating_display(b: dict) -> str:
     rating = max(0.0, min(float(max_rating), rating))
 
     full = int(_gm.floor(rating))
-    half = 1 if (rating - full) >= 0.5 else 0
+    half = 1 if rating > full else 0
     empty = max_rating - full - half
 
     stars = (
         '<span style="color:#facc15;font-size:1.2rem;">★</span>' * full +
-        ('<span style="color:#facc15;font-size:1.2rem;opacity:0.55;">★</span>' if half else '') +
+        (_part_star(rating - full, '#facc15', '#d1d5db', 'font-size:1.2rem;') if half else '') +
         '<span style="color:#d1d5db;font-size:1.2rem;">★</span>' * empty
     )
 
@@ -19824,8 +19845,13 @@ def _render_call_mood_board(b: dict) -> str:
     moods_html = []
     for mood in moods:
         name = mood.get("mood", "")
-        intensity = mood.get("intensity", 50)
+        intensity = mood.get("intensity")
+        no_figure = _num_loose(intensity) is None  # no figure: no bar, never a made-up 50%; past this line intensity is a plain number
         color = mood.get("color", "#d946ef")
+        pct_html = "" if no_figure else f'            <span style="font-size:0.75rem; font-family:monospace; font-weight:800; color:{_cv_esc(color)};">{_cv_esc(intensity)}%</span>'
+        bar_html = "" if no_figure else (
+            '          <div style="width:100%; height:6px; background:rgba(255,255,255,0.05); border-radius:10px; overflow:hidden;">\n'
+            f'            <div style="width:{_cv_esc(intensity)}%; height:100%; background:linear-gradient(90deg, {_cv_esc(color)}88, {_cv_esc(color)}); border-radius:10px; box-shadow:0 0 6px {_cv_esc(color)}66;"></div>\n          </div>')
         moods_html.append(f"""
         <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.04); border-radius:12px;border-radius:var(--a2ui-radius,12px); padding:12px; display:flex; flex-direction:column; gap:8px;">
           <div style="display:flex; align-items:center; justify-content:space-between;">
@@ -19833,11 +19859,9 @@ def _render_call_mood_board(b: dict) -> str:
               <span style="width:8px; height:8px; border-radius:50%; background:{_cv_esc(color)}; box-shadow:0 0 8px {_cv_esc(color)}; display:inline-block;"></span>
               {_cv_esc(name)}
             </span>
-            <span style="font-size:0.75rem; font-family:monospace; font-weight:800; color:{_cv_esc(color)};">{_cv_esc(intensity)}%</span>
+{pct_html}
           </div>
-          <div style="width:100%; height:6px; background:rgba(255,255,255,0.05); border-radius:10px; overflow:hidden;">
-            <div style="width:{_safe_num(intensity, 50)}%; height:100%; background:linear-gradient(90deg, {_cv_esc(color)}88, {_cv_esc(color)}); border-radius:10px; box-shadow:0 0 6px {_cv_esc(color)}66;"></div>
-          </div>
+{bar_html}
         </div>
         """)
         
@@ -29794,7 +29818,7 @@ def _render_verdict_checklist(b: dict) -> str:
     rows = []
     for it in items:
         v = _c136_txt(it.get('verdict')).strip().lower()
-        mark, bg, fg = verdict_style.get(v, verdict_style['no'])
+        mark, bg, fg = verdict_style.get(v, ('', 'transparent', '#5f6368'))  # no verdict given or known: no mark, never a cross
         label = _md_inline(_c136_txt(it.get('label')))
         note_txt = _c136_txt(it.get('note'))
         note = _md_inline(note_txt) if note_txt else ''
@@ -31854,6 +31878,16 @@ def _mo_fmt(v, dec, pre, suf):
         g = ip[max(0, i - 3):i] + (',' if g else '') + g
         i -= 3
     return ('-' if x < 0 and n > 0 else '') + pre + g + ('.' + fp if dec > 0 else '') + suf
+
+
+def _mo_dec(v):
+    """The decimals a figure needs to be shown as given: 0 to 3."""
+    m = 1
+    for d in range(3):
+        if abs(v * m - math.floor(v * m + 0.5)) < 1e-6:
+            return d
+        m *= 10
+    return 3
 
 
 def _mo_num(v, dflt):
@@ -34339,7 +34373,7 @@ def _render_motion_rail(b: dict) -> str:
     n, size, acc, out = len(st), _ff_int(b.get('size'), 16, 8, 60), _mo_ink(b, 'accent', 'var(--mt-acc,#38bdf8)'), ''
     for i, t in enumerate(st):
         x = _ff_num(int(math.floor(i * 1000 / (n - 1))) / 10, 0, 0, 100, 1)
-        out += ('<div style="--u:clamp(0,calc(var(--p,1)*' + str(n - 1) + ' - ' + _ff_num(i - 0.0001, 0, -1, 10, 4) + ' ),1);position:absolute;left:' + x + '%;top:0;transform:translateX(-50%);text-align:center;">'
+        out += ('<div style="--u:clamp(0,calc(var(--p,1)*' + (str((n - 1) * 4) + ' - ' + str((n - 1) * 4 - 1) if i == n - 1 else str(n - 1) + ' - ' + _ff_num(i - 0.0001, 0, -1, 10, 4)) + ' ),1);position:absolute;left:' + x + '%;top:0;transform:translateX(-50%);text-align:center;">'
                 + '<div style="width:0.9em;height:0.9em;margin:0 auto;border-radius:50%;box-sizing:border-box;border:2px solid ' + acc + ';background:color-mix(in srgb,' + acc + ' calc(var(--u)*100%),transparent);"></div>'
                 + '<div style="margin-top:0.7em;white-space:nowrap;font-weight:700;opacity:calc(0.4 + 0.6*var(--u));">' + _cv_esc(t) + '</div></div>')
     return ('<div style="position:relative;width:100%;padding:0 4em;box-sizing:border-box;font-family:' + _MO_SANS + ';font-size:' + str(size) + 'px;color:var(--mt-ink,#4878a8);height:4.4em;">'
@@ -34400,57 +34434,67 @@ def _render_motion_image(b: dict) -> str:
 
 def _render_motion_chart(b: dict) -> str:
     kind = _mo_own(_MO_CHART, b.get('kind'), 'bars')
-    pts = []
-    for it in (b.get('data') if isinstance(b.get('data'), list) else []):
+    src, pts = b.get('data') if isinstance(b.get('data'), list) else [], []
+    for it in src:
         if len(pts) >= 8:
             break
         obj = isinstance(it, dict)
         v = it.get('value') if obj else it
-        if not _mo_num_ok(v) or v < 0:
+        if not _mo_num_ok(v):
             continue
-        pts.append((min(v, 1e9), _cv_str(it.get('label'), 14) if obj else ''))
-    if not pts:
+        pts.append((max(-1e9, min(v, 1e9)), _cv_str(it.get('label'), 14) if obj else ''))
+    if not pts and not src:
         pts = [(40, 'A'), (70, 'B'), (55, 'C')]
     n = len(pts)
-    mx, tot = max([v for v, _ in pts] + [0]), sum(v for v, _ in pts)
+    mx, mn, tot = max([v for v, _ in pts] + [0]), min([v for v, _ in pts] + [0]), 0
+    for v, _ in pts:      # added one by one, as the JavaScript twin does (sum() is more exact from Python 3.12 on)
+        tot += v
     size, acc, acc2, unit, title = _ff_int(b.get('size'), 18, 8, 60), _mo_ink(b, 'accent', 'var(--mt-acc,#38bdf8)'), _mo_ink(b, 'accent2', ''), _cv_str(b.get('unit'), 6), _cv_str(b.get('title'), 40)
-    if mx <= 0:
-        mx = 1
-    if tot <= 0:
-        tot = 1
+    span, whole = mx - mn, tot if tot > 0 else 1
+    if span <= 0:
+        span = 1
+    if mn < 0 and kind == 'donut':
+        kind = 'bars'   # a share of a whole cannot be below zero
     lab = _cv_str(b.get('label'), 80) or title or 'Chart'
     body = ''
-    if kind == 'bars':
+    if not n:
+        body = '<div style="padding:1.5em 0;color:var(--mt-mute,#94a3b8);">No figures to show</div>'
+    elif kind == 'bars':   # every column is the same plain box and a bar is its share of it: figure and label take no room from the bar
+        zero, under = _ff_num(-mn / span * 100, 0, 0, 100, 6), _ff_num(mx / span * 100, 0, 0, 100, 6)
+        tall = _ff_int(b.get('height'), 260, 80, 800)
         for i, (v, l) in enumerate(pts):
-            h = _ff_num(v / mx * 100, 0, 0, 100, 1)
-            col = acc2 if (acc2 and i % 2) else acc
-            body += ('<div style="--u:clamp(0,calc(var(--p,1)*' + str(n + 1) + ' - ' + str(i) + '),1);flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;height:100%;">'
-                     + '<div style="margin-bottom:0.3em;font-weight:700;opacity:var(--u);">' + _cv_esc(_mo_fmt(v, 0, '', unit)) + '</div>'
-                     + '<div style="width:70%;height:calc(' + h + '%*var(--u)*0.8);background:' + col + ';border-radius:0.3em 0.3em 0 0;"></div>'
-                     + '<div style="margin-top:0.5em;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _cv_esc(l) + '</div></div>')
-        body = '<div style="display:flex;align-items:flex-end;gap:2%;height:' + str(_ff_int(b.get('height'), 260, 80, 800)) + 'px;padding-top:1.5em;border-bottom:2px solid ' + _MO_MIX_LINE + ';">' + body + '</div>'
+            neg, hb = v < 0, _ff_num(abs(v) / span * 100, 0, 0, 100, 6)
+            side, start, col = 'top' if neg else 'bottom', under if neg else zero, acc2 if (acc2 and i % 2) else acc
+            body += ('<div style="--u:clamp(0,calc(var(--p,1)*' + str(n + 1) + ' - ' + str(i) + '),1);flex:1;position:relative;min-width:0;height:100%;">'
+                     + '<div style="position:absolute;left:15%;width:70%;' + side + ':' + start + '%;height:calc(' + hb + '%*var(--u));background:' + col + ';border-radius:' + ('0 0 0.3em 0.3em' if neg else '0.3em 0.3em 0 0') + ';"></div>'
+                     + '<div style="position:absolute;left:0;right:0;' + side + ':calc(' + start + '% + ' + hb + '%*var(--u));margin-' + side + ':0.3em;text-align:center;line-height:1.2;font-weight:700;opacity:var(--u);">' + _cv_esc(_mo_fmt(v, _mo_dec(v), '', unit)) + '</div>'
+                     + '<div style="position:absolute;left:0;right:0;top:100%;margin-top:' + ('2em' if mn < 0 else '0.5em') + ';text-align:center;line-height:1.2;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _cv_esc(l) + '</div></div>')
+        body = ('<div style="padding:1.6em 0 ' + ('3em' if mn < 0 else '1.7em') + ';"><div style="position:relative;display:flex;gap:2%;height:max(calc(' + str(tall) + 'px - 1.8em),' + str(math.floor(tall * 0.45 + 0.5)) + 'px);">'
+                + '<div style="position:absolute;left:0;right:0;bottom:' + zero + '%;height:2px;margin-bottom:-1px;background:' + _MO_MIX_LINE + ';"></div>' + body + '</div></div>')
     elif kind == 'line':
         W, H, d, dots = 400, 200, '', ''
+        base = _ff_num(H - 10 + mn / span * (H - 30), 0, 0, H, 1) if mn < 0 else str(H)
         for i, (v, _l) in enumerate(pts):
             x = int(math.floor(i * W * 10 / (n - 1))) / 10 if n > 1 else W / 2
-            y = _ff_num(H - 10 - v / mx * (H - 30), 0, 0, H, 1)
+            y = _ff_num(H - 10 - (v - mn) / span * (H - 30), 0, 0, H, 1)
             xs = _ff_num(x, 0, 0, W, 1)
             d += (' L ' if i else 'M ') + xs + ' ' + y
             dots += '<circle cx="' + xs + '" cy="' + y + '" r="5" style="fill:' + acc + ';transform-box:fill-box;transform-origin:center;transform:scale(clamp(0,calc(var(--p,1)*' + str(n + 1) + ' - ' + str(i) + '),1));"/>'
-        area = d + ' L ' + _ff_num(W if n > 1 else W / 2, 0, 0, W, 1) + ' ' + str(H) + ' L ' + _ff_num(0 if n > 1 else W / 2, 0, 0, W, 1) + ' ' + str(H) + ' Z'
+        area = d + ' L ' + _ff_num(W if n > 1 else W / 2, 0, 0, W, 1) + ' ' + base + ' L ' + _ff_num(0 if n > 1 else W / 2, 0, 0, W, 1) + ' ' + base + ' Z'
         body = ('<svg viewBox="0 0 ' + str(W) + ' ' + str(H) + '" width="100%" aria-hidden="true" style="display:block;overflow:visible;">'
+                + ('<line x1="0" y1="' + base + '" x2="' + str(W) + '" y2="' + base + '" style="stroke:' + _MO_MIX_LINE + ';stroke-width:2;"/>' if mn < 0 else '')
                 + '<path d="' + area + '" style="fill:' + acc + ';opacity:calc(0.18*clamp(0,calc(var(--p,1) - 0.5)*2,1));"/>'
                 + '<path d="' + d + '" pathLength="1" style="fill:none;stroke:' + acc + ';stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:calc(1 - clamp(0,var(--p,1),1));"/>' + dots + '</svg>')
     else:
         cum, segs = 0.0, ''
         cols = [acc, acc2 or 'color-mix(in srgb,' + acc + ' 55%,#fff)', 'color-mix(in srgb,' + acc + ' 35%,#0b0712)', 'color-mix(in srgb,' + acc + ' 70%,#ff3d81)']
         for i, (v, _l) in enumerate(pts):
-            share = v / tot
+            share = v / whole
             c0, sh = _ff_num(cum, 0, 0, 1, 4), _ff_num(share, 0, 0, 1, 4)
             segs += ('<circle cx="60" cy="60" r="44" pathLength="1" style="fill:none;stroke:' + cols[i % 4] + ';stroke-width:16;stroke-dasharray:calc(clamp(0,calc(var(--p,1) - ' + c0 + '),' + sh + ')) 1;stroke-dashoffset:-' + c0 + ';transform:rotate(-90deg);transform-origin:60px 60px;"/>')
             cum += share
         body = ('<svg viewBox="0 0 120 120" width="' + str(_ff_int(b.get('height'), 260, 80, 800)) + '" aria-hidden="true" style="display:block;margin:0 auto;max-width:100%;">' + segs
-                + '<text x="60" y="60" text-anchor="middle" dominant-baseline="central" style="font-family:' + _MO_SANS + ';font-size:16px;font-weight:800;fill:var(--mt-ink,#4878a8);">' + _cv_esc(_mo_fmt(tot, 0, '', unit)) + '</text></svg>')
+                + '<text x="60" y="60" text-anchor="middle" dominant-baseline="central" style="font-family:' + _MO_SANS + ';font-size:16px;font-weight:800;fill:var(--mt-ink,#4878a8);">' + _cv_esc(_mo_fmt(tot, _mo_dec(tot), '', unit)) + '</text></svg>')
     return ('<div role="img" aria-label="' + _cv_esc(lab) + '" style="width:100%;font-family:' + _MO_SANS + ';font-size:' + str(size) + 'px;color:var(--mt-ink,#4878a8);">'
             + ('<div style="font-weight:800;margin-bottom:0.4em;">' + _cv_esc(title) + '</div>' if title else '') + body + '</div>')
 

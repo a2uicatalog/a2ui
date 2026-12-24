@@ -2752,7 +2752,7 @@ blocks:
       note: Can display static stars using Unicode characters or images, but no interactive
         rating functionality.
   fields:
-    rating: integer The current rating value (e.g., 3 for 3 stars).
+    rating: number The current rating value (e.g., 3 for 3 stars; a fraction fills that fraction of a star, unless interactive).
     max_rating: integer The maximum possible rating (e.g., 5 for 5 stars).
     is_interactive: boolean Indicates if the stars are clickable for user input.
     label: string. Optional text label displayed above the rating stars.
@@ -3559,7 +3559,7 @@ blocks:
     author_name: string
     author_title: string
     author_avatar_url: string
-    rating: integer
+    rating: number (optional, 0 to 5; a fraction fills that fraction of a star; absent draws no stars)
 - type: star_rating_display
   description: "Renders a visual representation of a star rating, optionally with a total review count."
   compact_description: "read-only star rating with score and count"
@@ -3587,7 +3587,7 @@ blocks:
       note: Renders as text (e.g., '4.5 stars') or a static image; interactive or
         dynamic star rendering is not supported.
   fields:
-    rating: number
+    rating: number (a fraction fills that fraction of a star)
     max_rating: integer
     review_count: integer
 - type: avatar_group
@@ -3812,7 +3812,7 @@ blocks:
   fields:
     review_text: string
     author_name: string
-    rating: number
+    rating: number (optional; a fraction fills that fraction of a star; absent draws no stars)
     max_rating: integer
     product_name: string
 - type: social_feed_embed
@@ -6207,7 +6207,7 @@ blocks:
   fields:
     title: string (optional, e.g., 'Acquisition Funnel')
     steps: 'list of dictionaries representing funnel stages: [{''stage'': ''Visits'',
-      ''value'': 10000}, {''stage'': ''Signups'', ''value'': 4500}, ...]'
+      ''value'': 10000}, {''stage'': ''Signups'', ''value'': 4500}, ...]. Each bar is as long as its value against the largest; under 30 per cent the words sit beside the bar.'
     shape: 'string (optional, "area"): draws centred stacked bands whose area is proportional to each stage value (Plotly funnelarea) with a numbered legend and a hidden table; anything else keeps the tapered bars. Up to 12 stages.'
     version: integer (optional, default 1). A whole number above 1 draws as version 1 with a muted note (area shape only).
   source:
@@ -6430,7 +6430,8 @@ blocks:
   fields:
     title: string (optional, e.g., 'Call Mood & Themes Summary')
     moods: 'list of dictionaries representing call emotions: [{''mood'': ''Collaborative'',
-      ''intensity'': 85, ''color'': ''#10b981''}, ...]'
+      ''intensity'': 85, ''color'': ''#10b981''}, ...]. A mood with no intensity
+      has no bar or figure.'
     themes: 'list of dictionaries representing keywords/themes: [{''term'': ''Pricing'',
       ''weight'': 90, ''sentiment'': ''neutral''}, ...]'
     summary: string (optional summary paragraph)
@@ -11512,7 +11513,7 @@ blocks:
     license: MIT
 - type: motion_chart
   stage: preview
-  description: 'Data that draws itself as p goes 0 to 1: bars that grow in turn with their values, a line that draws with its points and an area fade, or a donut that fills segment by segment with the total in the middle. Up to 8 non-negative values. Plain CSS and SVG, no script; standalone it renders the finished chart. Use inside a motion_timeline. For an interactive chart, use chartjs_bar, chartjs_line or chartjs_pie; for a single ring value, donut_stat or progress_ring.'
+  description: 'Data that draws itself as p goes 0 to 1: bars that grow in turn with their values, a line that draws with its points and an area fade, or a donut that fills segment by segment with the total in the middle. Up to 8 values; figures below zero are drawn below the line, and a donut given any becomes bars. Plain CSS and SVG, no script; standalone it renders the finished chart. Use inside a motion_timeline. For an interactive chart, use chartjs_bar, chartjs_line or chartjs_pie; for a single ring value, donut_stat or progress_ring.'
   compact_description: bar, line or donut chart that draws itself
   surfaces:
     works_on:
@@ -11531,7 +11532,7 @@ blocks:
       reason: CSS custom properties, clamp(), calc() and color-mix() are not supported in email clients
   fields:
     kind: '"bars" | "line" | "donut" (optional, default "bars")'
-    data: 'array (max 8) of numbers or {value, label?}. Negative or non-numeric entries are dropped. label max 14.'
+    data: 'array (max 8) of numbers or {value, label?}. Figures below zero are drawn below the line; non-numeric entries are dropped. Values show up to 3 decimals. label max 14.'
     title: 'string (optional, max 40).'
     unit: 'string (optional, max 6). Appended to values, e.g. % or k.'
     height: 'integer (optional). Bars height or donut size px, 80-800. Default 260.'
@@ -20408,7 +20409,7 @@ blocks:
     title: string (optional). Heading above the list.
     items: 'array (required). Each item {label, verdict, note}. label: string
       (required), the thing being verified. verdict: string (required), one
-      of "yes", "partial", "no". note: string (optional), one-line detail.'
+      of "yes", "partial", "no"; anything else, or none, draws no mark. note: string (optional), one-line detail.'
   source: *id001
 - type: constraint_fix_triad
   stage: preview

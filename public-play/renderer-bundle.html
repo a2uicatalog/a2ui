@@ -4318,13 +4318,20 @@ return '<div style="margin:1rem 0;display:flex;gap:12px;align-items:flex-start;"
 '<button style="padding:8px 14px;background:#374151;color:#fff;border:none;border-radius:6px;font-size:0.82rem;cursor:pointer;white-space:nowrap;">' + _esc(trigger) + ' →</button>' +
 '<div style="flex:1;padding:12px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);background:#ffffff;background:var(--a2ui-surface,#ffffff);border-left:3px solid #374151;font-size:0.85rem;">' + content + '</div></div>';
 };
+function _partStar(frac, on, off, size) {
+return '<span aria-hidden="true" style="position:relative;display:inline-block;color:' + off + ';' + size + '">★<span style="position:absolute;left:0;top:0;overflow:hidden;width:' + Math.round(frac * 100) + '%;color:' + on + ';">★</span></span>';
+}
 _RENDERERS['testimonial_card'] = function(b) {
 var text = b.text || b.quote || '';
 var authorName = b.author_name || b.author || '';
 var authorTitle = b.author_title || b.company || b.role || '';
 var avatarUrl = b.author_avatar_url || b.avatar || '';
-var rating = parseInt(b.rating || 0);
-var starsHtml = rating ? '<div style="margin-bottom:12px;">' + '★'.repeat(rating).split('').map(function(){ return '<span style="color:#facc15;font-size:1rem;">★</span>'; }).join('') + '★'.repeat(5-rating).split('').map(function(){ return '<span style="color:#d1d5db;font-size:1rem;">★</span>'; }).join('') + '</div>' : '';
+var rating = Math.min(5, Math.max(0, _numLoose(b.rating) || 0));
+var starsHtml = '';
+if (rating) {
+for (var si = 1; si <= 5; si++) starsHtml += si <= rating ? '<span style="color:#facc15;font-size:1rem;">★</span>' : si - 1 < rating ? _partStar(rating - si + 1, '#facc15', '#d1d5db', 'font-size:1rem;') : '<span style="color:#d1d5db;font-size:1rem;">★</span>';
+starsHtml = '<div style="margin-bottom:12px;">' + starsHtml + '</div>';
+}
 var avatarHtml = avatarUrl ? '<img src="' + _esc(avatarUrl) + '" alt="' + _esc(authorName) + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;">' :
 (authorName ? '<div style="width:40px;height:40px;border-radius:50%;background:#e8f0fe;display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:700;color:#1a73e8;flex-shrink:0;">' + _esc(authorName[0]) + '</div>' : '');
 return '<div data-cb="node" data-key="' + _ckey(b.author_name, 'testimonial_card') + '" style="margin:1rem 0;background:#ffffff;background:var(--a2ui-surface,#ffffff);border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:20px 22px;">' +
@@ -4348,14 +4355,14 @@ if (maxRating > 10) maxRating = 10;
 if (rating < 0) rating = 0;
 if (rating > maxRating) rating = maxRating;
 var full = Math.floor(rating);
-var half = (rating - full) >= 0.5 ? 1 : 0;
+var half = rating > full ? 1 : 0;
 var empty = maxRating - full - half;
 var stars = '';
 for (var i = 0; i < full; i++) {
 stars += '<span style="color:#facc15;font-size:1.2rem;">★</span>';
 }
 if (half) {
-stars += '<span style="color:#facc15;font-size:1.2rem;opacity:0.55;">★</span>';
+stars += _partStar(rating - full, '#facc15', '#d1d5db', 'font-size:1.2rem;');
 }
 for (var j = 0; j < empty; j++) {
 stars += '<span style="color:#d1d5db;font-size:1.2rem;">★</span>';
@@ -4737,7 +4744,7 @@ if (inter) {
 stars += '<button type="button" data-n="' + i + '" aria-label="Rate ' + i + ' of ' + mx + '" aria-pressed="' + (i <= full ? 'true' : 'false') +
 '" onclick="' + _C136_STAR_JS + '" style="background:none;border:0;padding:0;margin:0;font:inherit;cursor:pointer;color:' + col + ';">&#9733;</button>';
 } else {
-stars += '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>';
+stars += i === full + 1 && rating > full ? _partStar(rating - full, '#facc15', '#d1d5db', '') : '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>';
 }
 }
 var num = '<span style="font-size:0.85rem;color:#374151;margin-left:6px;">' + _c136Fmt(rating) + '</span>';
@@ -16532,7 +16539,7 @@ bubblesHtml += '<circle cx="' + bxStr + '" cy="' + byStr + '" r="2" fill="rgba(2
 continue;
 }
 var weight = rng > 0 ? (val - mn) / rng : 0.5;
-var rVal = 3 + weight * 10;
+var rVal = 13 * Math.sqrt(val / mx);
 var opacity = 0.3 + weight * 0.7;
 var glowAttr = weight > 0.6 ? ' filter="url(#' + uid + '_glow)"' : '';
 var rStr = _fixedStr(rVal, 1);
@@ -22566,7 +22573,7 @@ continue;
 }
 var it = _c136Obj(rawIt);
 var v = _c136Txt(it.verdict).trim().toLowerCase();
-var style = verdictStyle.hasOwnProperty(v) ? verdictStyle[v] : verdictStyle['no'];
+var style = verdictStyle.hasOwnProperty(v) ? verdictStyle[v] : { mark: '', bg: 'transparent', fg: '#5f6368' }; // no verdict given or known: no mark, never a cross
 var label = _md_inline(_c136Txt(it.label));
 var noteTxt = _c136Txt(it.note);
 var note = noteTxt ? _md_inline(noteTxt) : '';
@@ -31807,6 +31814,7 @@ while (fp.length < dec) fp = '0' + fp;
 for (var i = ip.length; i > 0; i -= 3) g = ip.slice(Math.max(0, i - 3), i) + (g ? ',' : '') + g;
 return (x < 0 && n > 0 ? '-' : '') + pre + g + (dec > 0 ? '.' + fp : '') + suf;
 }
+function _moDec(v) { for (var d = 0, m = 1; d < 3; d++, m *= 10) if (Math.abs(v * m - Math.floor(v * m + 0.5)) < 1e-6) return d; return 3; }
 function _moNum(v, dflt) { var x = typeof v === 'number' ? v : parseFloat(v); return isNaN(x) ? dflt : Math.max(-1e9, Math.min(1e9, x)); }
 function _moCount(to, dec, pre, suf, style, from) {
 return '<span data-mt-num="1" data-from="' + _ffNum(from || 0, 0, -1e9, 1e9, dec) + '" data-to="' + _ffNum(to, 0, -1e9, 1e9, dec) + '" data-dec="' + dec + '" data-pre="' + _esc(pre) + '" data-suf="' + _esc(suf) + '"' + (style ? ' style="' + style + '"' : '') + '>' + _esc(_moFmt(to, dec, pre, suf)) + '</span>';
@@ -33839,7 +33847,7 @@ if (st.length < 2) st = ['Start', 'Finish'];
 var n = st.length, size = _ffInt(b.size, 16, 8, 60), acc = _moInk(b, 'accent', 'var(--mt-acc,#38bdf8)'), out = '';
 for (i = 0; i < n; i++) {
 var x = _ffNum(Math.floor(i * 1000 / (n - 1)) / 10, 0, 0, 100, 1);
-out += '<div style="--u:clamp(0,calc(var(--p,1)*' + (n - 1) + ' - ' + _ffNum(i - 0.0001, 0, -1, 10, 4) + ' ),1);position:absolute;left:' + x + '%;top:0;transform:translateX(-50%);text-align:center;">'
+out += '<div style="--u:clamp(0,calc(var(--p,1)*' + (i === n - 1 ? (n - 1) * 4 + ' - ' + ((n - 1) * 4 - 1) : (n - 1) + ' - ' + _ffNum(i - 0.0001, 0, -1, 10, 4)) + ' ),1);position:absolute;left:' + x + '%;top:0;transform:translateX(-50%);text-align:center;">'
 + '<div style="width:0.9em;height:0.9em;margin:0 auto;border-radius:50%;box-sizing:border-box;border:2px solid ' + acc + ';background:color-mix(in srgb,' + acc + ' calc(var(--u)*100%),transparent);"></div>'
 + '<div style="margin-top:0.7em;white-space:nowrap;font-weight:700;opacity:calc(0.4 + 0.6*var(--u));">' + _esc(st[i]) + '</div></div>';
 }
@@ -33884,44 +33892,50 @@ _RENDERERS['motion_chart'] = function(b) {
 var kind = _moOwn(_MO_CHART, b.kind, 'bars'), src = Array.isArray(b.data) ? b.data : [], pts = [], i;
 for (i = 0; i < src.length && pts.length < 8; i++) {
 var it = src[i], obj = it && typeof it === 'object', v = obj ? it.value : it;
-if (typeof v !== 'number' || !isFinite(v) || v < 0) continue;
-pts.push({v: Math.min(v, 1e9), l: obj ? _moStr(it.label, 14) : ''});
+if (typeof v !== 'number' || !isFinite(v)) continue;
+pts.push({v: Math.max(-1e9, Math.min(v, 1e9)), l: obj ? _moStr(it.label, 14) : ''});
 }
-if (!pts.length) pts = [{v: 40, l: 'A'}, {v: 70, l: 'B'}, {v: 55, l: 'C'}];
-var n = pts.length, mx = 0, tot = 0, size = _ffInt(b.size, 18, 8, 60), acc = _moInk(b, 'accent', 'var(--mt-acc,#38bdf8)'), acc2 = _moInk(b, 'accent2', ''), unit = _moStr(b.unit, 6), title = _moStr(b.title, 40);
-for (i = 0; i < n; i++) { mx = Math.max(mx, pts[i].v); tot += pts[i].v; }
-if (mx <= 0) mx = 1;
-if (tot <= 0) tot = 1;
+if (!pts.length && !src.length) pts = [{v: 40, l: 'A'}, {v: 70, l: 'B'}, {v: 55, l: 'C'}];
+var n = pts.length, mx = 0, mn = 0, tot = 0, size = _ffInt(b.size, 18, 8, 60), acc = _moInk(b, 'accent', 'var(--mt-acc,#38bdf8)'), acc2 = _moInk(b, 'accent2', ''), unit = _moStr(b.unit, 6), title = _moStr(b.title, 40);
+for (i = 0; i < n; i++) { mx = Math.max(mx, pts[i].v); mn = Math.min(mn, pts[i].v); tot += pts[i].v; }
+var span = mx - mn, whole = tot > 0 ? tot : 1;
+if (span <= 0) span = 1;
+if (mn < 0 && kind === 'donut') kind = 'bars';   // a share of a whole cannot be below zero
 var body = '', lab = _moStr(b.label, 80) || title || 'Chart';
-if (kind === 'bars') {
+if (!n) {
+body = '<div style="padding:1.5em 0;color:var(--mt-mute,#94a3b8);">No figures to show</div>';
+} else if (kind === 'bars') {
+var zero = _ffNum(-mn / span * 100, 0, 0, 100, 6), under = _ffNum(mx / span * 100, 0, 0, 100, 6), tall = _ffInt(b.height, 260, 80, 800);
 for (i = 0; i < n; i++) {
-var h = _ffNum(pts[i].v / mx * 100, 0, 0, 100, 1), col = acc2 && i % 2 ? acc2 : acc;
-body += '<div style="--u:clamp(0,calc(var(--p,1)*' + (n + 1) + ' - ' + i + '),1);flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;height:100%;">'
-+ '<div style="margin-bottom:0.3em;font-weight:700;opacity:var(--u);">' + _esc(_moFmt(pts[i].v, 0, '', unit)) + '</div>'
-+ '<div style="width:70%;height:calc(' + h + '%*var(--u)*0.8);background:' + col + ';border-radius:0.3em 0.3em 0 0;"></div>'
-+ '<div style="margin-top:0.5em;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _esc(pts[i].l) + '</div></div>';
+var neg = pts[i].v < 0, hb = _ffNum(Math.abs(pts[i].v) / span * 100, 0, 0, 100, 6), side = neg ? 'top' : 'bottom', from = neg ? under : zero, colr = acc2 && i % 2 ? acc2 : acc;
+body += '<div style="--u:clamp(0,calc(var(--p,1)*' + (n + 1) + ' - ' + i + '),1);flex:1;position:relative;min-width:0;height:100%;">'
++ '<div style="position:absolute;left:15%;width:70%;' + side + ':' + from + '%;height:calc(' + hb + '%*var(--u));background:' + colr + ';border-radius:' + (neg ? '0 0 0.3em 0.3em' : '0.3em 0.3em 0 0') + ';"></div>'
++ '<div style="position:absolute;left:0;right:0;' + side + ':calc(' + from + '% + ' + hb + '%*var(--u));margin-' + side + ':0.3em;text-align:center;line-height:1.2;font-weight:700;opacity:var(--u);">' + _esc(_moFmt(pts[i].v, _moDec(pts[i].v), '', unit)) + '</div>'
++ '<div style="position:absolute;left:0;right:0;top:100%;margin-top:' + (mn < 0 ? '2em' : '0.5em') + ';text-align:center;line-height:1.2;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _esc(pts[i].l) + '</div></div>';
 }
-body = '<div style="display:flex;align-items:flex-end;gap:2%;height:' + _ffInt(b.height, 260, 80, 800) + 'px;padding-top:1.5em;border-bottom:2px solid ' + _MO_MIX_LINE + ';">' + body + '</div>';
+body = '<div style="padding:1.6em 0 ' + (mn < 0 ? '3em' : '1.7em') + ';"><div style="position:relative;display:flex;gap:2%;height:max(calc(' + tall + 'px - 1.8em),' + Math.round(tall * 0.45) + 'px);">'
++ '<div style="position:absolute;left:0;right:0;bottom:' + zero + '%;height:2px;margin-bottom:-1px;background:' + _MO_MIX_LINE + ';"></div>' + body + '</div></div>';
 } else if (kind === 'line') {
-var W = 400, H = 200, d = '', area = '', dots = '';
+var W = 400, H = 200, base = mn < 0 ? _ffNum(H - 10 + mn / span * (H - 30), 0, 0, H, 1) : '' + H, d = '', area = '', dots = '';
 for (i = 0; i < n; i++) {
-var x = n > 1 ? Math.floor(i * W * 10 / (n - 1)) / 10 : W / 2, y = _ffNum(H - 10 - pts[i].v / mx * (H - 30), 0, 0, H, 1);
+var x = n > 1 ? Math.floor(i * W * 10 / (n - 1)) / 10 : W / 2, y = _ffNum(H - 10 - (pts[i].v - mn) / span * (H - 30), 0, 0, H, 1);
 d += (i ? ' L ' : 'M ') + _ffNum(x, 0, 0, W, 1) + ' ' + y;
 dots += '<circle cx="' + _ffNum(x, 0, 0, W, 1) + '" cy="' + y + '" r="5" style="fill:' + acc + ';transform-box:fill-box;transform-origin:center;transform:scale(clamp(0,calc(var(--p,1)*' + (n + 1) + ' - ' + i + '),1));"/>';
 }
-area = d + ' L ' + _ffNum(n > 1 ? W : W / 2, 0, 0, W, 1) + ' ' + H + ' L ' + _ffNum(n > 1 ? 0 : W / 2, 0, 0, W, 1) + ' ' + H + ' Z';
+area = d + ' L ' + _ffNum(n > 1 ? W : W / 2, 0, 0, W, 1) + ' ' + base + ' L ' + _ffNum(n > 1 ? 0 : W / 2, 0, 0, W, 1) + ' ' + base + ' Z';
 body = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" aria-hidden="true" style="display:block;overflow:visible;">'
++ (mn < 0 ? '<line x1="0" y1="' + base + '" x2="' + W + '" y2="' + base + '" style="stroke:' + _MO_MIX_LINE + ';stroke-width:2;"/>' : '')
 + '<path d="' + area + '" style="fill:' + acc + ';opacity:calc(0.18*clamp(0,calc(var(--p,1) - 0.5)*2,1));"/>'
 + '<path d="' + d + '" pathLength="1" style="fill:none;stroke:' + acc + ';stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:calc(1 - clamp(0,var(--p,1),1));"/>' + dots + '</svg>';
 } else {
 var cum = 0, segs = '', cols = [acc, acc2 || 'color-mix(in srgb,' + acc + ' 55%,#fff)', 'color-mix(in srgb,' + acc + ' 35%,#0b0712)', 'color-mix(in srgb,' + acc + ' 70%,#ff3d81)'];
 for (i = 0; i < n; i++) {
-var share = pts[i].v / tot, c0 = _ffNum(cum, 0, 0, 1, 4), sh = _ffNum(share, 0, 0, 1, 4);
+var share = pts[i].v / whole, c0 = _ffNum(cum, 0, 0, 1, 4), sh = _ffNum(share, 0, 0, 1, 4);
 segs += '<circle cx="60" cy="60" r="44" pathLength="1" style="fill:none;stroke:' + cols[i % 4] + ';stroke-width:16;stroke-dasharray:calc(clamp(0,calc(var(--p,1) - ' + c0 + '),' + sh + ')) 1;stroke-dashoffset:-' + c0 + ';transform:rotate(-90deg);transform-origin:60px 60px;"/>';
 cum += share;
 }
 body = '<svg viewBox="0 0 120 120" width="' + _ffInt(b.height, 260, 80, 800) + '" aria-hidden="true" style="display:block;margin:0 auto;max-width:100%;">' + segs
-+ '<text x="60" y="60" text-anchor="middle" dominant-baseline="central" style="font-family:' + _MO_SANS + ';font-size:16px;font-weight:800;fill:var(--mt-ink,#4878a8);">' + _esc(_moFmt(tot, 0, '', unit)) + '</text></svg>';
++ '<text x="60" y="60" text-anchor="middle" dominant-baseline="central" style="font-family:' + _MO_SANS + ';font-size:16px;font-weight:800;fill:var(--mt-ink,#4878a8);">' + _esc(_moFmt(tot, _moDec(tot), '', unit)) + '</text></svg>';
 }
 return '<div role="img" aria-label="' + _esc(lab) + '" style="width:100%;font-family:' + _MO_SANS + ';font-size:' + size + 'px;color:var(--mt-ink,#4878a8);">'
 + (title ? '<div style="font-weight:800;margin-bottom:0.4em;">' + _esc(title) + '</div>' : '') + body + '</div>';
@@ -40096,15 +40110,16 @@ titleHtml + '<ul style="list-style:none;padding:0;margin:0;">' + lis + '</ul></d
 }
 };
 _RENDERERS['review_callout'] = function(b) {
-var rating  = Math.round(b.rating || 5);
+var given   = _numLoose(b.rating);
+var rating  = Math.max(0, given || 0);
 var max     = b.max_rating || 5;
 var stars   = '';
-for (var i = 1; i <= max; i++) {
-stars += '<span style="color:' + (i <= rating ? '#fbbf24' : '#e5e7eb') + ';font-size:1rem;">★</span>';
+for (var i = 1; given !== null && i <= max; i++) {
+stars += i > rating && i - 1 < rating ? _partStar(rating - i + 1, '#fbbf24', '#e5e7eb', 'font-size:1rem;') : '<span style="color:' + (i <= rating ? '#fbbf24' : '#e5e7eb') + ';font-size:1rem;">★</span>';
 }
 return '<div data-cb="node" data-key="' + _ckey(b.author_name, 'review_callout') + '" style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:20px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);">'
 + (b.product_name ? '<div style="font-size:0.75rem;font-weight:600;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">' + _esc(b.product_name) + '</div>' : '')
-+ '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;">' + stars + '</div>'
++ (stars ? '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;">' + stars + '</div>' : '')
 + '<blockquote style="margin:0;font-size:0.9rem;line-height:1.6;color:var(--text,#374151);font-style:italic;">"' + _esc(b.review_text || '') + '"</blockquote>'
 + (b.author_name ? '<div style="margin-top:10px;font-size:0.8rem;font-weight:600;color:var(--muted,#6b7280);">— ' + _esc(b.author_name) + '</div>' : '')
 + '</div>';
@@ -40169,14 +40184,15 @@ return '<div data-cb="node" data-key="' + _ckey(b.title, 'sentiment_summary') + 
 _RENDERERS['call_mood_board'] = function(b) {
 var title = b.title ? '<div style="font-weight:700;font-size:0.9rem;color:var(--text,#111827);margin-bottom:12px;">' + _esc(b.title) + '</div>' : '';
 var moods = (b.moods || []).map(function(m) {
-var pct = Math.min(100, m.intensity || 50);
+var fig = _numLoose(m.intensity);
+var pct = fig === null ? null : Math.min(100, Math.max(0, fig)); // no figure: no bar, never a made-up 50%
 var color = m.color || 'var(--a2ui-accent,#02020c)';
 return '<div style="text-align:center;min-width:80px;">'
 + '<div style="font-size:1.5rem;">' + _esc(m.icon || m.mood.charAt(0)) + '</div>'
 + '<div style="font-size:0.72rem;color:var(--muted,#6b7280);margin:4px 0;">' + _esc(m.mood || '') + '</div>'
-+ '<div style="height:40px;background:#f3f4f6;border-radius:4px;display:flex;align-items:flex-end;overflow:hidden;">'
++ (pct === null ? '' : '<div style="height:40px;background:#f3f4f6;border-radius:4px;display:flex;align-items:flex-end;overflow:hidden;">'
 + '<div style="width:100%;height:' + pct + '%;background:' + color + ';border-radius:4px;transition:height 0.3s;"></div></div>'
-+ '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + pct + '%</div></div>';
++ '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + pct + '%</div>') + '</div>';
 }).join('');
 var themes = (b.themes || []).map(function(t) {
 var wt = Math.max(0.8, Math.min(1.6, (t.count || 5) / 10 + 0.8));
@@ -40950,10 +40966,20 @@ var val = parseFloat(s.value || 0);
 var pct = (val / maxVal * 100).toFixed(0);
 var conv = i > 0 ? ((val / parseFloat(steps[i-1].value||1)) * 100).toFixed(0) + '% of prev' : '';
 var sKey = _esc(String(s.stage || s.label || ''));
+var words = _esc(s.stage || s.label || '') + ' — ' + _esc(s.value !== undefined ? String(s.value) : '');
+var convHtml = conv ? '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + conv + '</div>' : '';
+var share = val / maxVal * 100;
+if (share < 30) {
 return '<div data-cb="bar" data-key="' + sKey + '" style="text-align:center;margin-bottom:4px;">'
-+ '<div style="display:inline-block;width:' + pct + '%;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';color:#fff;padding:8px 12px;border-radius:4px;font-size:0.85rem;font-weight:600;min-width:140px;">'
-+ _esc(s.stage || s.label || '') + ' — ' + _esc(s.value !== undefined ? String(s.value) : '') + '</div>'
-+ (conv ? '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + conv + '</div>' : '')
++ '<div style="display:grid;grid-template-columns:1fr ' + _fixedStr(Math.max(0, share), 2) + '% 1fr;column-gap:8px;align-items:center;font-size:0.85rem;font-weight:600;">'
++ '<div style="grid-column:2;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';padding:8px 0;border-radius:4px;">&#8203;</div>'
++ '<span style="grid-column:3;text-align:left;">' + words + '</span></div>'
++ convHtml + '</div>';
+}
+return '<div data-cb="bar" data-key="' + sKey + '" style="text-align:center;margin-bottom:4px;">'
++ '<div style="display:inline-block;width:' + pct + '%;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';color:#fff;padding:8px 12px;border-radius:4px;font-size:0.85rem;font-weight:600;">'
++ words + '</div>'
++ convHtml
 + '</div>';
 }).join('');
 return '<div style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:16px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);">'

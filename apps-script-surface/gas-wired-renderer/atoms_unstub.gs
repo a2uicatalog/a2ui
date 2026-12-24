@@ -402,15 +402,16 @@ _RENDERERS['capability_checklist'] = function(b) {
 
 // ─── review_callout ───────────────────────────────────────────────────────────
 _RENDERERS['review_callout'] = function(b) {
-  var rating  = Math.round(b.rating || 5);
+  var given   = _numLoose(b.rating);
+  var rating  = Math.max(0, given || 0);
   var max     = b.max_rating || 5;
   var stars   = '';
-  for (var i = 1; i <= max; i++) {
-    stars += '<span style="color:' + (i <= rating ? '#fbbf24' : '#e5e7eb') + ';font-size:1rem;">★</span>';
+  for (var i = 1; given !== null && i <= max; i++) {
+    stars += i > rating && i - 1 < rating ? _partStar(rating - i + 1, '#fbbf24', '#e5e7eb', 'font-size:1rem;') : '<span style="color:' + (i <= rating ? '#fbbf24' : '#e5e7eb') + ';font-size:1rem;">★</span>';
   }
   return '<div data-cb="node" data-key="' + _ckey(b.author_name, 'review_callout') + '" style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:20px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);">'
     + (b.product_name ? '<div style="font-size:0.75rem;font-weight:600;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">' + _esc(b.product_name) + '</div>' : '')
-    + '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;">' + stars + '</div>'
+    + (stars ? '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;">' + stars + '</div>' : '')
     + '<blockquote style="margin:0;font-size:0.9rem;line-height:1.6;color:var(--text,#374151);font-style:italic;">"' + _esc(b.review_text || '') + '"</blockquote>'
     + (b.author_name ? '<div style="margin-top:10px;font-size:0.8rem;font-weight:600;color:var(--muted,#6b7280);">— ' + _esc(b.author_name) + '</div>' : '')
     + '</div>';
@@ -481,14 +482,15 @@ _RENDERERS['sentiment_summary'] = function(b) {
 _RENDERERS['call_mood_board'] = function(b) {
   var title = b.title ? '<div style="font-weight:700;font-size:0.9rem;color:var(--text,#111827);margin-bottom:12px;">' + _esc(b.title) + '</div>' : '';
   var moods = (b.moods || []).map(function(m) {
-    var pct = Math.min(100, m.intensity || 50);
+    var fig = _numLoose(m.intensity);
+    var pct = fig === null ? null : Math.min(100, Math.max(0, fig)); // no figure: no bar, never a made-up 50%
     var color = m.color || 'var(--a2ui-accent,#02020c)';
     return '<div style="text-align:center;min-width:80px;">'
       + '<div style="font-size:1.5rem;">' + _esc(m.icon || m.mood.charAt(0)) + '</div>'
       + '<div style="font-size:0.72rem;color:var(--muted,#6b7280);margin:4px 0;">' + _esc(m.mood || '') + '</div>'
-      + '<div style="height:40px;background:#f3f4f6;border-radius:4px;display:flex;align-items:flex-end;overflow:hidden;">'
+      + (pct === null ? '' : '<div style="height:40px;background:#f3f4f6;border-radius:4px;display:flex;align-items:flex-end;overflow:hidden;">'
       + '<div style="width:100%;height:' + pct + '%;background:' + color + ';border-radius:4px;transition:height 0.3s;"></div></div>'
-      + '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + pct + '%</div></div>';
+      + '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + pct + '%</div>') + '</div>';
   }).join('');
   var themes = (b.themes || []).map(function(t) {
     var wt = Math.max(0.8, Math.min(1.6, (t.count || 5) / 10 + 0.8));
@@ -1401,10 +1403,21 @@ _RENDERERS['conversion_funnel'] = function(b) {
     var pct = (val / maxVal * 100).toFixed(0);
     var conv = i > 0 ? ((val / parseFloat(steps[i-1].value||1)) * 100).toFixed(0) + '% of prev' : '';
     var sKey = _esc(String(s.stage || s.label || ''));
+    var words = _esc(s.stage || s.label || '') + ' — ' + _esc(s.value !== undefined ? String(s.value) : '');
+    var convHtml = conv ? '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + conv + '</div>' : '';
+    // a bar is as long as its figure: one too short to hold its words has them beside it, never a wider bar
+    var share = val / maxVal * 100;
+    if (share < 30) {
+      return '<div data-cb="bar" data-key="' + sKey + '" style="text-align:center;margin-bottom:4px;">'
+        + '<div style="display:grid;grid-template-columns:1fr ' + _fixedStr(Math.max(0, share), 2) + '% 1fr;column-gap:8px;align-items:center;font-size:0.85rem;font-weight:600;">'
+        + '<div style="grid-column:2;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';padding:8px 0;border-radius:4px;">&#8203;</div>'
+        + '<span style="grid-column:3;text-align:left;">' + words + '</span></div>'
+        + convHtml + '</div>';
+    }
     return '<div data-cb="bar" data-key="' + sKey + '" style="text-align:center;margin-bottom:4px;">'
-      + '<div style="display:inline-block;width:' + pct + '%;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';color:#fff;padding:8px 12px;border-radius:4px;font-size:0.85rem;font-weight:600;min-width:140px;">'
-      + _esc(s.stage || s.label || '') + ' — ' + _esc(s.value !== undefined ? String(s.value) : '') + '</div>'
-      + (conv ? '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + conv + '</div>' : '')
+      + '<div style="display:inline-block;width:' + pct + '%;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';color:#fff;padding:8px 12px;border-radius:4px;font-size:0.85rem;font-weight:600;">'
+      + words + '</div>'
+      + convHtml
       + '</div>';
   }).join('');
   return '<div style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:16px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);">'
