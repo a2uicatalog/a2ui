@@ -13,7 +13,7 @@ The canonical atom schema (all fields, defaults, constraints):
 https://raw.githubusercontent.com/curtiskrygier/a2ui/main/atoms/schema.yaml
 
 The renderer that executes every atom type:
-https://raw.githubusercontent.com/curtiskrygier/a2ui/main/apps-script-surface/gas-schema-renderer/atom.gs
+https://raw.githubusercontent.com/curtiskrygier/a2ui/main/apps-script-surface/gas-wired-renderer/atom.gs
 
 Consult these when a user asks about an edge-case field or you are unsure whether a field is supported.
 

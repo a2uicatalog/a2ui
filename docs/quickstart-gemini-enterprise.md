@@ -55,7 +55,7 @@ Same as every other surface: `preview_url` runs against the catalog's shared dem
 
 ```bash
 git clone https://github.com/a2uicatalog/a2ui
-cd a2ui/apps-script-surface/gas-schema-renderer
+cd a2ui/apps-script-surface/gas-wired-renderer
 clasp login && clasp create --type webapp --title "My A2UI Renderer" && clasp push && clasp deploy
 ```
 

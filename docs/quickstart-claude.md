@@ -42,7 +42,7 @@ Claude composes from the vocabulary each time. If something looks wrong, ask it 
 
 ```bash
 git clone https://github.com/a2uicatalog/a2ui
-cd a2ui/apps-script-surface/gas-schema-renderer
+cd a2ui/apps-script-surface/gas-wired-renderer
 clasp login
 clasp create --type webapp --title "My A2UI Renderer"
 clasp push

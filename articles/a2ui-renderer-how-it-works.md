@@ -101,7 +101,7 @@ The renderer is fully open source — [github.com/a2uicatalog/a2ui](https://gith
 
 ```
 git clone https://github.com/a2uicatalog/a2ui
-cd apps-script-surface/gas-schema-renderer
+cd apps-script-surface/gas-wired-renderer
 clasp login
 clasp create --type webapp --title "My A2UI Renderer"
 clasp push

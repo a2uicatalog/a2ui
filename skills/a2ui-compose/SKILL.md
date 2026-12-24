@@ -68,7 +68,7 @@ every subsequent `make_surface_url` call targets it instead — unmetered:
 
 ```bash
 git clone https://github.com/a2uicatalog/a2ui
-cd a2ui/apps-script-surface/gas-schema-renderer
+cd a2ui/apps-script-surface/gas-wired-renderer
 clasp login && clasp create --type webapp && clasp push && clasp deploy
 ```
 
