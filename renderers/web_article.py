@@ -5027,7 +5027,7 @@ def _render_punch_card(b: dict) -> str:
                 continue
 
             weight = (val - mn) / rng if rng > 0 else 0.5
-            r = 3.0 + weight * 10.0
+            r = 13.0 * (val / mx) ** 0.5  # the area of a dot is its figure: twice the commits, twice the ink
             opacity = 0.3 + weight * 0.7
             glow_attr = f' filter="url(#{uid}_glow)"' if weight > 0.6 else ""
             r_str = _fixed_str(r, 1)

@@ -1015,7 +1015,8 @@ _RENDERERS['punch_card'] = function(b) {
       }
 
       var weight = rng > 0 ? (val - mn) / rng : 0.5;
-      var rVal = 3 + weight * 10;
+      // the area of a dot is its figure: twice the commits, twice the ink
+      var rVal = 13 * Math.sqrt(val / mx);
       var opacity = 0.3 + weight * 0.7;
       var glowAttr = weight > 0.6 ? ' filter="url(#' + uid + '_glow)"' : '';
       var rStr = _fixedStr(rVal, 1);

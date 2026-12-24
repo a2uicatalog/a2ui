@@ -957,3 +957,9 @@ def test_stars_show_the_fraction_and_no_rating_draws_no_stars(core_js):
         assert "★" not in out[4]
         assert "color:#e5e7eb" in out[5] and "color:#fbbf24" not in out[5] and out[5].count("★") == 5
         assert out[6].count("color:#facc15") == 5 and "Error rendering" not in out[6]
+
+
+def test_punch_card_dot_area_is_its_figure(core_js):
+    b = {"type": "punch_card", "labels_days": ["Mon"], "data": [[10, 20, 40, 0]]}
+    for h in (_py_fresh(b), _gas_isolated(core_js, [b])[0]):
+        assert re.findall(r'<circle[^>]*? r="([0-9.]+)"', h) == ["6.5", "9.2", "13.0", "2"]

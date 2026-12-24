@@ -16527,7 +16527,7 @@ bubblesHtml += '<circle cx="' + bxStr + '" cy="' + byStr + '" r="2" fill="rgba(2
 continue;
 }
 var weight = rng > 0 ? (val - mn) / rng : 0.5;
-var rVal = 3 + weight * 10;
+var rVal = 13 * Math.sqrt(val / mx);
 var opacity = 0.3 + weight * 0.7;
 var glowAttr = weight > 0.6 ? ' filter="url(#' + uid + '_glow)"' : '';
 var rStr = _fixedStr(rVal, 1);
