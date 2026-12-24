@@ -1,0 +1,20 @@
+{
+  "name": "santa-staircase",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node serve.mjs",
+    "test": "node build.mjs && node test.mjs"
+  },
+  "dependencies": {
+    "@a2ui/agent": "0.4.1",
+    "@a2ui/lit": "0.17.1",
+    "@a2ui/web_core": "0.18.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}
