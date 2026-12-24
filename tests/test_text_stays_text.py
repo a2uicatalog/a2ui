@@ -260,3 +260,29 @@ def test_python_twin(tmp_path):
     assert not got["faults"], told(got["faults"])
     assert len(count) > 700
     assert sum(1 for n in count.values() if n > 3) > 600, "the atoms are not being asked what they read"
+
+
+def test_the_smaller_python_renderers(tmp_path):
+    """The Apps Script page and the meeting stage in Python, and the page round a single atom."""
+    from renderers import apps_script_web as page, meet_stage as stage
+    from renderers.render_wrap import wrap_atom_html
+    base = examples()
+    f = tmp_path / "drawn.jsonl"
+    with f.open("w", encoding="utf-8") as out:
+        for name, table, draw in (
+            ("page", page._RENDERERS, lambda k, b: page.render_fragment([{**b, "component": k}])),
+            ("stage", stage._BLOCK_RENDERERS, lambda k, b: stage.render([{"area": "main", "blocks": [{**b, "type": k}]}])),
+        ):
+            for atom, fn in table.items():
+                for way in ways(fn, base.get(atom, {}), 2):
+                    for sort, text in SORTS.items():
+                        block = put(base.get(atom, {}), way, text(at(base.get(atom, {}), way)))
+                        out.write(json.dumps([f"{name} {atom}", ".".join(map(str, way)), sort, draw(atom, block)]) + "\n")
+        for sort, text in SORTS.items():
+            t = text("x")
+            out.write(json.dumps(["page", "title", sort, page.render([], title=t)]) + "\n")
+            out.write(json.dumps(["stage", "area", sort, stage.render([{"area": t, "blocks": [{"type": str(t)}]}])]) + "\n")
+            out.write(json.dumps(["wrap", "title", sort, wrap_atom_html("", 1, t, t)]) + "\n")
+    got = judged(tmp_path, "judge", f)
+    assert not got["faults"], told(got["faults"])
+    assert got["drawings"] > 1000
