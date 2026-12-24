@@ -10604,7 +10604,7 @@
   "label_kind": "label",
   "key": "current_title",
   "py_sha": "e471bf8cafed1cd119a561d686009b938956cb059e099aafdcd23767deb4fa71",
-  "gas_sha": "e06019c82c8f7b5fc16e7f17ebadd919470a535c83c6f3a777e84f426c620190",
+  "gas_sha": "150b0e28c1c684cdab27a7c22a26191840dba131cd57c2d5edcee039b3438307",
   "parity": false
  },
  "highlighted_text": {
@@ -12169,8 +12169,8 @@
   "kind": "node",
   "label_kind": "label",
   "key": "caption",
-  "py_sha": "88af824d553b146108328d4993f4d63bc8675deac558ca07e9e21241405bd9b9",
-  "gas_sha": "074475f9824b27da2b7f86bc9c4df2e5206dbc303584075c505d6ea85c80df3c",
+  "py_sha": "4cbccef92bceb0dcce0d85955f94581270c452846dcc714a0ae74c3ef560bc58",
+  "gas_sha": "ff8e47d65f9a5c506109b54f788a4b9bf1385850019af93eee34cef559de3702",
   "parity": false
  },
  "weather_now": {
