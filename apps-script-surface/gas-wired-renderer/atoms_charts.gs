@@ -1903,7 +1903,7 @@ _RENDERERS['vote_button_group'] = function(b) {
     rows += '<label for="' + id + '" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border:1.5px solid #e5e7eb;border-radius:12px;border-radius:var(--a2ui-radius,12px);cursor:pointer;background:#ffffff;background:var(--a2ui-surface,#ffffff);transition:border-color 0.15s;">'
       + '<input type="radio" name="vote-' + uid + '" id="' + id + '" value="' + i + '" style="accent-color:#7c3aed;">'
       + '<span style="flex:1;font-size:0.9rem;color:#111827;font-weight:500;">' + _esc(opt.label || '') + '</span>'
-      + '<span style="font-size:0.82rem;color:var(--muted,#5f6368);background:#f3f4f6;padding:2px 8px;border-radius:999px;">' + (opt.votes || 0) + ' votes</span>'
+      + '<span style="font-size:0.82rem;color:var(--muted,#5f6368);background:#f3f4f6;padding:2px 8px;border-radius:999px;">' + _esc(opt.votes || 0) + ' votes</span>'
       + '</label>';
   }
   return '<div style="margin:1rem 0;">'
@@ -3591,7 +3591,7 @@ _RENDERERS['animated_counter'] = function(b) {
     + 'var el=document.getElementById("ac-' + uid + '");'
     + 'var wrap=document.getElementById("ac-wrap-' + uid + '");'
     + 'var s=' + start + ',e=' + end + ',d=' + dur + ',dec=' + dec + ';'
-    + 'var pre="' + _esc(pre).replace(/\\/g,'\\\\').replace(/"/g,'\\"') + '",suf="' + _esc(suf).replace(/\\/g,'\\\\').replace(/"/g,'\\"') + '";'
+    + 'var pre="' + _escJs(pre) + '",suf="' + _escJs(suf) + '";'
     + 'var done=false;'
     + 'function run(){if(done)return;done=true;var t0=null;'
     + 'function step(ts){if(!t0)t0=ts;var p=Math.min((ts-t0)/d,1);var ease=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2;'
@@ -3626,7 +3626,7 @@ _RENDERERS['countdown_timer'] = function(b) {
       }).join('')
     + '</div>'
     + '<script>(function(){'
-    + 'var end=new Date("' + _esc(target) + '").getTime();'
+    + 'var end=new Date("' + _escJs(target) + '").getTime();'
     + 'function set(id,v){var el=document.getElementById(id);if(el)el.textContent=v<10?"0"+v:v;}'
     + 'function tick(){var diff=Math.max(end-Date.now(),0);'
     + 'set("cd-' + uid + '-days",Math.floor(diff/86400000));'

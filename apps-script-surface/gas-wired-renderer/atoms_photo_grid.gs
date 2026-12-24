@@ -17,7 +17,7 @@
 // concept baked into the atom itself.
 _RENDERERS['photo_grid'] = function(b) {
   var images = b.images || b.rows || [];
-  var cols = b.cols || 3;
+  var cols = _safeNum(b.cols, 0) || 3;
   var gid = 'pg' + Math.random().toString(36).substr(2, 6);
   var css = '<style>' +
     '.' + gid + '{display:grid;grid-template-columns:repeat(' + cols + ',1fr);gap:12px;margin:12px 0;}' +

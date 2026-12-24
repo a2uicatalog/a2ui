@@ -29,9 +29,9 @@ _RENDERERS['canvas_plexus'] = function(b) {
   var colour = b.colour   || '#4f46e5';
   var maxD   = b.max_dist || 110;
   var speed  = b.speed    !== undefined ? b.speed : 0.7;
-  var dotS   = b.dot_size || 2.5;
-  var repR   = b.repulsion_radius   !== undefined ? b.repulsion_radius   : 100;
-  var repS   = b.repulsion_strength !== undefined ? b.repulsion_strength : 5;
+  var dotS   = _safeNum(b.dot_size, 0) || 2.5;
+  var repR   = _safeNum(b.repulsion_radius, 100);
+  var repS   = _safeNum(b.repulsion_strength, 5);
   var h      = b.height   || 280;
   var bg     = b.bg       || '#0a0f1d';
   var uid    = 'plx' + Math.random().toString(36).substr(2, 6);
@@ -463,7 +463,7 @@ _RENDERERS['isometric_mesh'] = function(b) {
       'var W=c.width,H=c.height;' +
       'var MAT=' + matData + ';' +
       'var ROWS=MAT.length,COLS=MAT[0].length;' +
-      'var LBL="' + _esc(label) + '";' +
+      'var LBL="' + _escJs(label) + '";' +
       // Find data range
       'var vmin=Infinity,vmax=-Infinity;' +
       'for(var r=0;r<ROWS;r++)for(var ci=0;ci<COLS;ci++){var v=MAT[r][ci];if(v<vmin)vmin=v;if(v>vmax)vmax=v;}' +
@@ -939,7 +939,7 @@ _RENDERERS['multi_surface'] = function(b) {
 _RENDERERS['geo_europe_airspace'] = function(b) {
   var uid    = 'eur' + Math.random().toString(36).substr(2, 6);
   var title  = b.title || 'EUROPEAN AIRSPACE';
-  var focus  = b.focus || b.country || '';
+  var focus  = String(b.focus || b.country || '').replace(/[\\"'`<>&\u0000-\u001f\u007f\u2028\u2029]/g, '');
   var simFlt = _jsJson(b.sim_flights || []);
   var showAP = b.airports !== false;
 
@@ -1268,8 +1268,8 @@ _RENDERERS['geo_europe_airspace'] = function(b) {
 _RENDERERS['geo_iso_takeoff'] = function(b) {
   var uid     = 'gito' + Math.random().toString(36).substr(2, 6);
   var title   = _esc(b.title   || 'LFBO RWY 32L — A321neo DEPARTURE');
-  var airline = ((b.airline     || 'AIB') + '').toUpperCase();
-  var acType  = ((b.aircraft_type || 'A21N') + '').toUpperCase();
+  var airline = ((b.airline     || 'AIB') + '').replace(/[\\"'`<>&\u0000-\u001f\u007f\u2028\u2029]/g, '').toUpperCase();
+  var acType  = ((b.aircraft_type || 'A21N') + '').replace(/[\\"'`<>&\u0000-\u001f\u007f\u2028\u2029]/g, '').toUpperCase();
   // Initial accent for HUD / LIVE RADAR button
   var accentMap = {AIB:'#009ace',EZY:'#ff6600',AFR:'#0050a0',BAW:'#eb2226',DLH:'#1a3c8f',RYR:'#073590'};
   var accent  = accentMap[airline] || '#009ace';
@@ -2172,7 +2172,7 @@ _RENDERERS['iso_fireworks_panel'] = function(b) {
 _RENDERERS['geo_iso_heli_hover'] = function(b) {
   var uid    = 'gihh' + Math.random().toString(36).substr(2, 6);
   var title  = _esc(b.title  || 'LFBO HELIPAD 2 — AIRBUS H160 HOVER PROFILE');
-  var livery = ((b.livery    || 'AIB') + '').toUpperCase();
+  var livery = ((b.livery    || 'AIB') + '').replace(/[\\"'`<>&\u0000-\u001f\u007f\u2028\u2029]/g, '').toUpperCase();
 
   return '<style>' +
     '#' + uid + 'w{position:relative;width:100%;height:100vh;background:#05070f;overflow:hidden;font-family:"Courier New",monospace;user-select:none;}' +
@@ -2420,9 +2420,9 @@ _RENDERERS['geo_iso_heli_hover'] = function(b) {
 // ── geo_iso_fleet: Combined Fleet Deck — A321neo + Ariane 6 + H160 ──────────
 _RENDERERS['geo_iso_fleet'] = function(b){
   var uid  = 'gifl'+Math.random().toString(36).substr(2,6);
-  var iAC  = ((b.airline||'AIB')+'').toUpperCase();
-  var iRK  = ((b.rocket ||'ESA')+'').toUpperCase();
-  var iHH  = ((b.livery ||'AIB')+'').toUpperCase();
+  var iAC  = ((b.airline||'AIB')+'').replace(/[\\"'`<>&\u0000-\u001f\u007f\u2028\u2029]/g, '').toUpperCase();
+  var iRK  = ((b.rocket ||'ESA')+'').replace(/[\\"'`<>&\u0000-\u001f\u007f\u2028\u2029]/g, '').toUpperCase();
+  var iHH  = ((b.livery ||'AIB')+'').replace(/[\\"'`<>&\u0000-\u001f\u007f\u2028\u2029]/g, '').toUpperCase();
   var iTab = ((b.tab    ||'ac') +'').toLowerCase();
   if(iTab!=='ac'&&iTab!=='rk'&&iTab!=='hh') iTab='ac';
   var SVRTITLES = {ac:'A321neo DEPARTURE',rk:'ARIANE 6 HEAVY LIFT',hh:'H160 HOVER PROFILE'};
@@ -2777,7 +2777,7 @@ _RENDERERS['globe_3d'] = function(b) {
       'if(!c)return;' +
       'var ctx=c.getContext("2d");' +
       'var W=c.width,H=c.height,R=W*0.42,cx=W/2,cy=H/2;' +
-      'var COLOR="' + _esc(color) + '",THEME="' + _esc(theme) + '";' +
+      'var COLOR="' + _escJs(color) + '",THEME="' + _escJs(theme) + '";' +
       'var LINES=' + lines + ',SPEED=' + speed + ';' +
       'var DOTS=' + dots + ',ARCS=' + arcs + ';' +
 

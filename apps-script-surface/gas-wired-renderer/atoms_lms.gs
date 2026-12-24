@@ -68,7 +68,7 @@ _RENDERERS['module_map'] = function(b) {
         (m.description ? '<div style="font-size:0.72rem;color:var(--muted,#5f6368);line-height:1.5;">' + _esc(m.description) + '</div>' : '') +
         '<div style="display:flex;gap:12px;margin-top:auto;">' +
           (m.duration ? '<span style="font-size:0.6rem;color:#475569;">⏱ ' + _esc(m.duration) + '</span>' : '') +
-          (m.lessons  ? '<span style="font-size:0.6rem;color:#475569;">' + m.lessons + ' lessons</span>' : '') +
+          (m.lessons  ? '<span style="font-size:0.6rem;color:#475569;">' + _esc(m.lessons) + ' lessons</span>' : '') +
         '</div>' +
       '</div></a>';
   }

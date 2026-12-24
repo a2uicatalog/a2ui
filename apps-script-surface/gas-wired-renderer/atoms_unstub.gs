@@ -459,8 +459,8 @@ _RENDERERS['rating_comparison'] = function(b) {
 
 // ─── sentiment_summary ────────────────────────────────────────────────────────
 _RENDERERS['sentiment_summary'] = function(b) {
-  var index = b.sentiment_index || b.positive || 0;
-  var neg   = b.negative || (100 - index);
+  var index = _safeNum(b.sentiment_index || b.positive || 0, 0);
+  var neg   = _safeNum(b.negative, 0) || (100 - index);
   var neu   = Math.max(0, 100 - index - neg);
   var title = b.title ? '<div style="font-weight:700;font-size:0.9rem;color:var(--text,#111827);margin-bottom:14px;">' + _esc(b.title) + '</div>' : '';
   function bar(label, pct, color, bg) {
@@ -754,7 +754,7 @@ _RENDERERS['product_thumbnail'] = function(b) {
 // ─── customer_logo_grid ───────────────────────────────────────────────────────
 _RENDERERS['customer_logo_grid'] = function(b) {
   var title = b.title ? '<div style="font-weight:700;font-size:0.9rem;color:var(--muted,#6b7280);text-align:center;margin-bottom:16px;">' + _esc(b.title) + '</div>' : '';
-  var cols  = b.cols || 4;
+  var cols  = _safeNum(b.cols, 0) || 4;
   // Schema only documents `logos` as a bare "list" (no item shape); the web renderer
   // accepts either `url`/`src` for the image and `name`/`alt` for the label, but this only
   // checked `image_url`, so a payload shaped the web way (the CURATED/real one) fell through
@@ -928,7 +928,7 @@ _RENDERERS['sparkline'] = function(b) {
   var data   = b.data || [];
   if (!data.length) return '';
   var color  = b.color || 'var(--a2ui-accent,#4f46e5)';
-  var lw     = b.line_width || 2;
+  var lw     = _safeNum(b.line_width, 0) || 2;
   var w      = 120, h = 32;
   var min    = Math.min.apply(null, data), max = Math.max.apply(null, data);
   var range  = max - min || 1;
@@ -1288,7 +1288,7 @@ _RENDERERS['heatmap_calendar'] = function(b) {
     var count = lookup[iso] || 0;
     var ci    = Math.min(colors.length - 1, Math.floor((count / maxVal) * (colors.length - 1)));
     var bg    = colors[ci];
-    cells += '<div data-cb="item" data-key="' + _esc(iso) + '" title="' + iso + ': ' + count + '" style="width:10px;height:10px;border-radius:2px;background:' + bg + ';flex-shrink:0;"></div>';
+    cells += '<div data-cb="item" data-key="' + _esc(iso) + '" title="' + iso + ': ' + _esc(count) + '" style="width:10px;height:10px;border-radius:2px;background:' + bg + ';flex-shrink:0;"></div>';
     d.setDate(d.getDate() + 1);
   }
   return '<div style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:16px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);overflow-x:auto;">'
@@ -1306,8 +1306,8 @@ _RENDERERS['image_hotspots'] = function(b) {
   var imageUrl = b.image_url || '';
   var alt      = _esc(b.alt_text || '');
   var hotspots = (b.hotspots || []).map(function(h, i) {
-    var x   = _esc(String(h.x_position || h.x || 50));
-    var y   = _esc(String(h.y_position || h.y || 50));
+    var x   = _safe_css(String(h.x_position || h.x || 50), '50');
+    var y   = _safe_css(String(h.y_position || h.y || 50), '50');
     var lbl = _esc(h.label || String(i + 1));
     var k   = _esc(String(h.id || h.label || h.content || h.description || ''));
     var cnt = h.content ? '<div class="' + uid + '-tip" style="display:none;position:absolute;left:calc(' + x + '% + 18px);top:calc(' + y + '% - 10px);background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:8px 12px;font-size:0.78rem;color:#374151;min-width:120px;max-width:200px;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,0.1);">' + _esc(h.content) + '</div>' : '';

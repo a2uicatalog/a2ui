@@ -44,7 +44,7 @@ _RENDERERS['video_checkpoint'] = function(b) {
       'var player,poll;' +
       'function init(){' +
         'player=new YT.Player(uid+"player",{' +
-          'videoId:"' + _esc(ytId) + '",' +
+          'videoId:"' + _escJs(ytId) + '",' +
           'width:"100%",height:"100%",' +
           'playerVars:{rel:0,modestbranding:1,iv_load_policy:3},' +
           'events:{onStateChange:function(e){' +

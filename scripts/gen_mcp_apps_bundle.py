@@ -182,8 +182,8 @@ _RENDERERS['adsb_feed'] = function (b) {
             '&lon=' + encodeURIComponent(clon) + '&dist=' + encodeURIComponent(dist);
   return '<script>(function(){' +
     'window.A2UI_DATA=window.A2UI_DATA||{};window.A2UI_CALLBACKS=window.A2UI_CALLBACKS||{};' +
-    'function dispatch(flights){window.A2UI_DATA["' + _esc(name) + '"]=flights;' +
-      'var cb=window.A2UI_CALLBACKS["' + _esc(name) + '"];if(typeof cb==="function")cb(flights);}' +
+    'function dispatch(flights){window.A2UI_DATA["' + _escJs(name) + '"]=flights;' +
+      'var cb=window.A2UI_CALLBACKS["' + _escJs(name) + '"];if(typeof cb==="function")cb(flights);}' +
     'function pull(){fetch("' + url + '").then(function(r){if(!r.ok)throw 0;return r.json();})' +
       // Only dispatch a NON-EMPTY set. A 200 carrying {"ac":[]} is a
       // successful answer meaning "no traffic right now", not new data --
@@ -212,8 +212,8 @@ _RENDERERS['metar_feed'] = function (b) {
   var url = A2UI_DATA_SOURCES.proxy_base + '/metar?station=' + encodeURIComponent(station);
   return '<script>(function(){' +
     'window.A2UI_DATA=window.A2UI_DATA||{};window.A2UI_CALLBACKS=window.A2UI_CALLBACKS||{};' +
-    'function dispatch(d){window.A2UI_DATA["' + _esc(name) + '"]=d;' +
-      'var cb=window.A2UI_CALLBACKS["' + _esc(name) + '"];if(typeof cb==="function")cb(d);}' +
+    'function dispatch(d){window.A2UI_DATA["' + _escJs(name) + '"]=d;' +
+      'var cb=window.A2UI_CALLBACKS["' + _escJs(name) + '"];if(typeof cb==="function")cb(d);}' +
     'function pull(){fetch("' + url + '").then(function(r){if(!r.ok)throw 0;return r.text();})' +
       '.then(function(t){var raw=(t||"").trim().split("\\n")[0].trim();' +
       'if(raw)dispatch(_parseMETAR(raw));}).catch(function(){});}' +

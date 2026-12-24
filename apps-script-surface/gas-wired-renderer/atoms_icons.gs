@@ -101,7 +101,7 @@ _RENDERERS['google_icon'] = function(b) {
   var color  = b.color  || b.accent || 'currentColor';
   var fill   = b.filled ? 1 : 0;
   var weight = b.weight || 400;
-  var grade  = b.grade  || 0;
+  var grade  = _safeNum(b.grade, 0) || 0;
   var opsz   = parseInt(b.size) || 24;
   var style  = b.style  || 'outlined';
   var inline = b.inline !== false;

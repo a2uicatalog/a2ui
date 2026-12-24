@@ -29,8 +29,8 @@ _RENDERERS['airspace_command_deck'] = function(b) {
   var fullscreen    = b.height === 'fullscreen';
   var h             = fullscreen ? '100vh' : (b.height || 520) + 'px';
   var zoom          = b.zoom           || 35;
-  var zoomIn        = b.zoom_in        || 0;
-  var zoomPeriod    = b.zoom_period    || 20000;
+  var zoomIn        = _safeNum(b.zoom_in, 0);
+  var zoomPeriod    = _safeNum(b.zoom_period, 0) || 20000;
   var spotlight     = b.spotlight      || false;
   var splDwell      = b.spotlight_dwell || 3000;
   var splIntro      = b.spotlight_intro || 3500;  // ms of wide runway view before first lock
@@ -44,9 +44,9 @@ _RENDERERS['airspace_command_deck'] = function(b) {
   var chyronSub    = b.chyron_subtitle || 'Toulouse Blagnac Approach Control';
   var tickerText   = b.ticker_text  || '✈ TOULOUSE AIRSPACE ✈';
   var tickerSpeed  = b.ticker_speed || 45;
-  var titleSize    = b.title_size   || (fullscreen ? 'clamp(1rem,2.2vw,1.4rem)' : 'clamp(0.75rem,1.8vw,1rem)');
-  var subSize      = b.sub_size     || (fullscreen ? '0.82rem' : '0.65rem');
-  var tickerSize   = b.ticker_size  || (fullscreen ? '0.88rem' : '0.72rem');
+  var titleSize    = _safe_css(b.title_size, '') || (fullscreen ? 'clamp(1rem,2.2vw,1.4rem)' : 'clamp(0.75rem,1.8vw,1rem)');
+  var subSize      = _safe_css(b.sub_size, '') || (fullscreen ? '0.82rem' : '0.65rem');
+  var tickerSize   = _safe_css(b.ticker_size, '') || (fullscreen ? '0.88rem' : '0.72rem');
   var tickerH      = fullscreen ? '44px' : '32px';
   var showSlate    = b.show_slate   || false;
   var slateTitle   = b.slate_title  || 'CALIBRATING';
@@ -138,7 +138,7 @@ _RENDERERS['airspace_command_deck'] = function(b) {
         var lbl   = (typeof opt === 'object') ? (opt.label || opt.value || '') : opt;
         var emoji = (typeof opt === 'object') ? (opt.emoji || '') : '';
         pollBtns +=
-          '<button onclick="window[\'' + puid + '\'].vote(\'' + _esc(val) + '\')" ' +
+          '<button onclick="window[\'' + puid + '\'].vote(\'' + _esc(_jsJson(String(val)).slice(1, -1)) + '\')" ' +
           'style="flex:1;padding:9px 6px;border:1px solid rgba(0,242,255,0.35);border-radius:6px;' +
           'background:transparent;color:rgba(255,255,255,0.85);cursor:pointer;' +
           'font-size:0.7rem;font-weight:700;font-family:\'Courier New\',monospace;' +
@@ -175,7 +175,7 @@ _RENDERERS['airspace_command_deck'] = function(b) {
             'google.script.run' +
               '.withSuccessHandler(function(t){window["' + puid + '"].show(t);})' +
               '.withFailureHandler(function(){})' +
-              '.submitPollVote("' + _esc(pollQid) + '",opt);' +
+              '.submitPollVote("' + _escJs(pollQid) + '",opt);' +
           '}' +
         '},' +
         'show:function(tally){' +
@@ -339,7 +339,7 @@ _RENDERERS['airspace_command_deck'] = function(b) {
           'var _ZOOM_T0=Date.now()-ZOOM_PERIOD/2;' +
           'var ZOOM=_ZOOM_ANIM?ZOOM_TIGHT:ZOOM_WIDE;' +
           'var NM=Math.min(W,H)*0.42/ZOOM;' +
-          'var LOCKED="' + _esc(locked) + '";'
+          'var LOCKED="' + _escJs(locked) + '";'
       ) +
       'var FLIGHTS=' + FLIGHTS + ';' +
       'FLIGHTS.forEach(function(f){' +
@@ -522,8 +522,8 @@ _RENDERERS['airspace_command_deck'] = function(b) {
       '}' +
 
       // ── Configurable centre — defaults to LFBO Toulouse ──────────────────
-      'var LFBO_LAT=' + (b.center_lat||43.629) + ',LFBO_LON=' + (b.center_lon||1.363) + ';' +
-      'var CENTER_ICAO="' + _esc(b.center_icao||'LFBO') + '",CENTER_COUNTRY="' + _esc(b.country||'FR') + '";' +
+      'var LFBO_LAT=' + (_safeNum(b.center_lat, 0)||43.629) + ',LFBO_LON=' + (_safeNum(b.center_lon, 0)||1.363) + ';' +
+      'var CENTER_ICAO="' + _escJs(b.center_icao||'LFBO') + '",CENTER_COUNTRY="' + _escJs(b.country||'FR') + '";' +
       'function llToCanvas(lat,lon){' +
         'var dlat=(lat-LFBO_LAT)*60;' + // degrees → nm
         'var dlon=(lon-LFBO_LON)*60*Math.cos(LFBO_LAT*Math.PI/180);' +
@@ -699,15 +699,15 @@ _RENDERERS['airspace_command_deck'] = function(b) {
       'window.A2UI_DATA=window.A2UI_DATA||{};' +
       'window.A2UI_CALLBACKS=window.A2UI_CALLBACKS||{};' +
       (dataSource ?
-        '(function(){var prev=window.A2UI_CALLBACKS["' + _esc(dataSource) + '"];' +
-        'window.A2UI_CALLBACKS["' + _esc(dataSource) + '"]=function(d){updateFlightsFromFeed(d);if(typeof prev==="function")prev(d);};})();' +
-        'if(window.A2UI_DATA["' + _esc(dataSource) + '"])' +
-          'updateFlightsFromFeed(window.A2UI_DATA["' + _esc(dataSource) + '"]);' : '') +
+        '(function(){var prev=window.A2UI_CALLBACKS["' + _escJs(dataSource) + '"];' +
+        'window.A2UI_CALLBACKS["' + _escJs(dataSource) + '"]=function(d){updateFlightsFromFeed(d);if(typeof prev==="function")prev(d);};})();' +
+        'if(window.A2UI_DATA["' + _escJs(dataSource) + '"])' +
+          'updateFlightsFromFeed(window.A2UI_DATA["' + _escJs(dataSource) + '"]);' : '') +
       (weatherSource ?
-        '(function(){var prev=window.A2UI_CALLBACKS["' + _esc(weatherSource) + '"];' +
-        'window.A2UI_CALLBACKS["' + _esc(weatherSource) + '"]=function(d){updateWeather(d);if(typeof prev==="function")prev(d);};})();' +
-        'if(window.A2UI_DATA["' + _esc(weatherSource) + '"])' +
-          'updateWeather(window.A2UI_DATA["' + _esc(weatherSource) + '"]);' : '') +
+        '(function(){var prev=window.A2UI_CALLBACKS["' + _escJs(weatherSource) + '"];' +
+        'window.A2UI_CALLBACKS["' + _escJs(weatherSource) + '"]=function(d){updateWeather(d);if(typeof prev==="function")prev(d);};})();' +
+        'if(window.A2UI_DATA["' + _escJs(weatherSource) + '"])' +
+          'updateWeather(window.A2UI_DATA["' + _escJs(weatherSource) + '"]);' : '') +
 
       // Update flight list + iso panel
       'function updateFlightList(){' +
@@ -1343,7 +1343,7 @@ _RENDERERS['fids_board'] = function(b) {
           'var srcEl=document.getElementById("' + uid + 'src");' +
           'if(srcEl)srcEl.textContent="DONNÉES LIVE OPENSKY · " + result.flights.length + " VOLS";' +
         '})' +
-        '.getFlightsLFBO("' + _esc(mode) + '","' + _esc(airport) + '");}' +
+        '.getFlightsLFBO("' + _escJs(mode) + '","' + _escJs(airport) + '");}' +
       // ADS-B: overlay live status on board rows that match real callsigns
       (dataSource ?
         '(function(){' +
@@ -1374,9 +1374,9 @@ _RENDERERS['fids_board'] = function(b) {
               'updateBoard();' +
             '}' +
           '}' +
-          'var prev=window.A2UI_CALLBACKS["' + _esc(dataSource) + '"];' +
-          'window.A2UI_CALLBACKS["' + _esc(dataSource) + '"]=function(d){onFeed(d);if(typeof prev==="function")prev(d);};' +
-          'if(window.A2UI_DATA["' + _esc(dataSource) + '"])onFeed(window.A2UI_DATA["' + _esc(dataSource) + '"]);' +
+          'var prev=window.A2UI_CALLBACKS["' + _escJs(dataSource) + '"];' +
+          'window.A2UI_CALLBACKS["' + _escJs(dataSource) + '"]=function(d){onFeed(d);if(typeof prev==="function")prev(d);};' +
+          'if(window.A2UI_DATA["' + _escJs(dataSource) + '"])onFeed(window.A2UI_DATA["' + _escJs(dataSource) + '"]);' +
         '})();' : '') +
 
     '})();<\/script>';

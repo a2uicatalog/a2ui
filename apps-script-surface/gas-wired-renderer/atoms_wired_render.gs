@@ -59,7 +59,7 @@ function _a2uiRenderWiredLayout(payload) {
     // Layout structure primitives — not atoms, just HTML wrappers
     if (rawType === 'row_open') {
       var p = el.props || {};
-      content += '<div style="display:flex;gap:' + (p.gap || '24px') + ';align-items:' + (p.align || 'stretch') + ';' + (p.style || '') + '">';
+      content += '<div style="display:flex;gap:' + _safe_css(p.gap, '24px') + ';align-items:' + _safe_css(p.align, 'stretch') + ';' + _safeStyle(p.style) + '">';
       return;
     }
     if (rawType === 'row_close') { content += '</div>'; return; }
@@ -68,9 +68,9 @@ function _a2uiRenderWiredLayout(payload) {
     // (row_open ignores step by design; added 2026-07-10 for the americano app).
     if (rawType === 'group_open') {
       var gp = el.props || {};
-      var gStep = (el.step !== undefined) ? ' data-a2ui-step="' + el.step + '"' : '';
+      var gStep = (el.step !== undefined) ? ' data-a2ui-step="' + _esc(el.step) + '"' : '';
       var gHide = (el.step !== undefined && el.step !== 0) ? 'display:none;' : '';
-      content += '<div' + gStep + ' style="' + gHide + (gp.style || '') + '">';
+      content += '<div' + gStep + ' style="' + gHide + _safeStyle(gp.style) + '">';
       return;
     }
     if (rawType === 'group_close') { content += '</div>'; return; }
@@ -99,7 +99,7 @@ function _a2uiRenderWiredLayout(payload) {
       var kId = kp.decision_id
         ? ' data-decision-id="' + _esc(String(kp.decision_id)) + '"' : '';
       content += '<div class="a2ui-gate"' + kId + ' style="border:1px solid ' + kTone +
-        ';border-radius:10px;padding:14px;margin-bottom:12px;' + (kp.style || '') + '">' +
+        ';border-radius:10px;padding:14px;margin-bottom:12px;' + _safeStyle(kp.style) + '">' +
         (kp.prompt ? '<div style="font-size:15px;font-weight:600;color:var(--text,#374151);' +
           'margin-bottom:' + (kp.detail ? '4px' : '10px') + ';">' + _esc(kp.prompt) + '</div>' : '') +
         (kp.detail ? '<div style="font-size:13px;color:var(--muted,#6b7280);' +
@@ -133,9 +133,9 @@ function _a2uiRenderWiredLayout(payload) {
     var atomHtml = renderAtoms([block], { theme: theme });
 
     if (el.id) {
-      var stepAttr  = (el.step !== undefined) ? ' data-a2ui-step="' + el.step + '"' : '';
+      var stepAttr  = (el.step !== undefined) ? ' data-a2ui-step="' + _esc(el.step) + '"' : '';
       var stepStyle = (el.step !== undefined && el.step !== 0) ? 'display:none;' : '';
-      var csStyle   = el.container_style ? el.container_style : '';
+      var csStyle   = _safeStyle(el.container_style);
       var combinedStyle = (stepStyle + csStyle) ? ' style="' + (stepStyle + csStyle).replace(/"/g, "'") + '"' : '';
       var colsAttr  = block.columns
         ? ' data-a2ui-columns="' + JSON.stringify(block.columns).replace(/"/g, '&quot;') + '"'
@@ -153,7 +153,7 @@ function _a2uiRenderWiredLayout(payload) {
         exitCssNeeded = true;
         if (exitSpec.lin) exitSpringSeen = true;
       }
-      content += '<div id="a2ui-' + el.id + '"' + stepAttr + combinedStyle + exitAttr + colsAttr + emptyAttr + '>' + atomHtml + '</div>';
+      content += '<div id="a2ui-' + _esc(el.id) + '"' + stepAttr + combinedStyle + exitAttr + colsAttr + emptyAttr + '>' + atomHtml + '</div>';
     } else {
       content += atomHtml;
     }

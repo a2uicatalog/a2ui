@@ -213,8 +213,8 @@ _RENDERERS['data_source'] = function(b) {
     'window.A2UI_DATA=window.A2UI_DATA||{};' +
     'window.A2UI_CALLBACKS=window.A2UI_CALLBACKS||{};' +
     'function dispatch(data){' +
-      'window.A2UI_DATA["' + _esc(name) + '"]=data;' +
-      'var cb=window.A2UI_CALLBACKS["' + _esc(name) + '"];' +
+      'window.A2UI_DATA["' + _escJs(name) + '"]=data;' +
+      'var cb=window.A2UI_CALLBACKS["' + _escJs(name) + '"];' +
       'if(typeof cb==="function")cb(data);' +
     '}' +
     // Deferred initial dispatch — gives all atom scripts time to register callbacks
@@ -226,7 +226,7 @@ _RENDERERS['data_source'] = function(b) {
           'google.script.run' +
             '.withSuccessHandler(dispatch)' +
             '.withFailureHandler(function(){})' +
-            '.fetchDataSource("' + _esc(url) + '","' + _esc(format) + '","' + _esc(path) + '");' +
+            '.fetchDataSource("' + _escJs(url) + '","' + _escJs(format) + '","' + _escJs(path) + '");' +
         '}' +
       '},' + Math.round(refresh * 1000) + ');' : '') +
   '})();<\/script>';
@@ -284,8 +284,8 @@ _RENDERERS['adsb_feed'] = function(b) {
     normFn +
     'function dispatch(raw){' +
       'var flights=Array.isArray(raw)?raw:norm(raw);' +
-      'window.A2UI_DATA["' + _esc(name) + '"]=flights;' +
-      'var cb=window.A2UI_CALLBACKS["' + _esc(name) + '"];' +
+      'window.A2UI_DATA["' + _escJs(name) + '"]=flights;' +
+      'var cb=window.A2UI_CALLBACKS["' + _escJs(name) + '"];' +
       'if(typeof cb==="function")cb(flights);' +
     '}' +
     'setTimeout(function(){dispatch(' + _jsJson(initialFlights) + ');},80);' +
@@ -295,7 +295,7 @@ _RENDERERS['adsb_feed'] = function(b) {
           'google.script.run' +
             '.withSuccessHandler(dispatch)' +
             '.withFailureHandler(function(){})' +
-            '.fetchDataSource("' + _esc(url) + '","json","");' +
+            '.fetchDataSource("' + _escJs(url) + '","json","");' +
         '}' +
       '},' + Math.round(refresh * 1000) + ');' : '') +
   '})();<\/script>';
@@ -345,8 +345,8 @@ _RENDERERS['metar_feed'] = function(b) {
     parseFn +
     'function dispatch(raw){' +
       'var data=parseMETAR(raw);' +
-      'window.A2UI_DATA["' + _esc(name) + '"]=data;' +
-      'var cb=window.A2UI_CALLBACKS["' + _esc(name) + '"];' +
+      'window.A2UI_DATA["' + _escJs(name) + '"]=data;' +
+      'var cb=window.A2UI_CALLBACKS["' + _escJs(name) + '"];' +
       'if(typeof cb==="function")cb(data);' +
     '}' +
     'setTimeout(function(){dispatch(' + _jsJson(initial) + ');},80);' +
@@ -356,7 +356,7 @@ _RENDERERS['metar_feed'] = function(b) {
           'google.script.run' +
             '.withSuccessHandler(dispatch)' +
             '.withFailureHandler(function(){})' +
-            '.fetchDataSource("' + _esc(url) + '","text","");' +
+            '.fetchDataSource("' + _escJs(url) + '","text","");' +
         '}' +
       '},' + Math.round(refresh * 1000) + ');' : '') +
   '})();<\/script>';
@@ -391,8 +391,8 @@ _RENDERERS['firestore_read'] = function(b) {
     'window.A2UI_DATA=window.A2UI_DATA||{};' +
     'window.A2UI_CALLBACKS=window.A2UI_CALLBACKS||{};' +
     'function dispatch(data){' +
-      'window.A2UI_DATA["' + _esc(name) + '"]=data;' +
-      'var cb=window.A2UI_CALLBACKS["' + _esc(name) + '"];' +
+      'window.A2UI_DATA["' + _escJs(name) + '"]=data;' +
+      'var cb=window.A2UI_CALLBACKS["' + _escJs(name) + '"];' +
       'if(typeof cb==="function")cb(data);' +
     '}' +
     (initial !== null ? 'setTimeout(function(){dispatch(' + _jsJson(initial) + ');},80);' : '') +
@@ -402,7 +402,7 @@ _RENDERERS['firestore_read'] = function(b) {
           'google.script.run' +
             '.withSuccessHandler(dispatch)' +
             '.withFailureHandler(function(){})' +
-            '.fetchFirestoreDoc("' + _esc(project) + '","' + _esc(collection) + '","' + _esc(docId) + '");' +
+            '.fetchFirestoreDoc("' + _escJs(project) + '","' + _escJs(collection) + '","' + _escJs(docId) + '");' +
         '}' +
       '},' + Math.round(refresh * 1000) + ');' : '') +
   '})();<\/script>';

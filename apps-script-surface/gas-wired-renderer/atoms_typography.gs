@@ -318,16 +318,31 @@ _RENDERERS['reveal_line'] = function(b) {
 //   number   optional. Equation number, right-aligned (e.g. "(1)").
 //   align    optional. 'center' (default) | 'left'.
 //   size     optional. Equation font-size (default clamp(1.1rem,2.5vw,1.6rem)).
+var _MML_TAGS = {}, _MML_ATTRS = {};
+('math mrow mi mn mo ms mtext mspace mfrac msqrt mroot mstyle merror mpadded mphantom menclose mfenced msub msup msubsup munder mover munderover ' +
+ 'mmultiscripts mprescripts none mtable mtr mlabeledtr mtd maction semantics annotation').split(' ').forEach(function (t) { _MML_TAGS[t] = 1; });
+('display displaystyle scriptlevel mathvariant mathsize mathcolor mathbackground dir class id form fence separator stretchy symmetric maxsize minsize largeop ' +
+ 'movablelimits accent accentunder lspace rspace width height depth voffset linethickness numalign denomalign bevelled align columnalign rowalign ' +
+ 'columnspacing rowspacing columnlines rowlines frame framespacing equalrows equalcolumns columnspan rowspan notation open close separators ' +
+ 'subscriptshift superscriptshift encoding intent arg alttext xmlns').split(' ').forEach(function (a) { _MML_ATTRS[a] = 1; });
+function _mmlAttributes(text) {
+  var out = '', re = /([a-zA-Z][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g, m;
+  while ((m = re.exec(text))) {
+    var v = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
+    if (Object.prototype.hasOwnProperty.call(_MML_ATTRS, m[1].toLowerCase())) out += ' ' + m[1] + '="' + v.replace(/[<>"']/g, _esc) + '"';      // & stays: a value may hold entities
+  }
+  return out;
+}
 function _sanitizeMathml(raw) {
-  // Defense-in-depth: MathML can embed HTML via <annotation-xml> and carry
-  // event handlers. Strip active content before passing markup through raw.
-  return String(raw || '')
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<annotation-xml[\s\S]*?<\/annotation-xml>/gi, '')
-    .replace(/\son\w+\s*=\s*"[^"]*"/gi, '')
-    .replace(/\son\w+\s*=\s*'[^']*'/gi, '')
-    .replace(/\son\w+\s*=\s*[^\s>]+/gi, '')
-    .replace(/javascript:/gi, '');
+  var src = String(raw || '').replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|annotation-xml)\b[\s\S]*?<\/\1\s*>/gi, '');
+  var out = '', at = 0, re = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s(?:"[^"]*"|'[^']*'|[^"'<>])*)?)>/g, m;
+  function text(s) { return s.replace(/</g, '&lt;'); }
+  while ((m = re.exec(src))) {
+    out += text(src.slice(at, m.index)); at = re.lastIndex;
+    if (!Object.prototype.hasOwnProperty.call(_MML_TAGS, m[2].toLowerCase())) out += text(m[0]);
+    else out += m[1] ? '</' + m[2] + '>' : '<' + m[2] + _mmlAttributes(m[3]) + (/\/\s*$/.test(m[3]) ? '/>' : '>');
+  }
+  return out + text(src.slice(at));
 }
 _RENDERERS['math_block'] = function(b) {
   var mathml = _sanitizeMathml(b.mathml);

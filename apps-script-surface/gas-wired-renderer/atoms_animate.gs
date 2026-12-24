@@ -9,10 +9,10 @@
 // slide_left | slide_right | scale_in | stagger (stagger = fade_up with per-block delay)
 _RENDERERS['reveal'] = function(b) {
   var uid      = 'rv' + Math.random().toString(36).substr(2, 5);
-  var anim     = b.animation || 'fade_up';
-  var dur      = b.duration  || 500;
-  var delay    = b.delay     || 0;
-  var staggerMs = b.stagger_delay || 120;
+  var anim     = _esc(b.animation || 'fade_up');
+  var dur      = Number(b.duration)  || 500;
+  var delay    = Number(b.delay)     || 0;
+  var staggerMs = Number(b.stagger_delay) || 120;
   var blocks   = b.blocks    || [];
   var isStagger = anim === 'stagger';
   // `ease`: a motion token or four numbers (atoms_motion.gs); absent keeps the original curve byte for byte.
@@ -76,15 +76,15 @@ _RENDERERS['skeleton'] = function(b) {
     var h = b.height || '200px';
     blocks = '<div class="' + uid + '" style="height:' + _esc(String(h)) + ';border-radius:10px;"></div>';
   } else if (type === 'table') {
-    var headerRow = '<div style="display:grid;grid-template-columns:repeat(' + (b.cols||3) + ',1fr);gap:8px;margin-bottom:8px;">';
-    for (var c = 0; c < (b.cols||3); c++) {
+    var headerRow = '<div style="display:grid;grid-template-columns:repeat(' + (_safeNum(b.cols,0)||3) + ',1fr);gap:8px;margin-bottom:8px;">';
+    for (var c = 0; c < (_safeNum(b.cols,0)||3); c++) {
       headerRow += '<div class="' + uid + '" style="height:12px;border-radius:4px;"></div>';
     }
     headerRow += '</div>';
     var tableRows = '';
     for (var r = 0; r < rows; r++) {
-      tableRows += '<div style="display:grid;grid-template-columns:repeat(' + (b.cols||3) + ',1fr);gap:8px;margin-bottom:8px;">';
-      for (var tc = 0; tc < (b.cols||3); tc++) {
+      tableRows += '<div style="display:grid;grid-template-columns:repeat(' + (_safeNum(b.cols,0)||3) + ',1fr);gap:8px;margin-bottom:8px;">';
+      for (var tc = 0; tc < (_safeNum(b.cols,0)||3); tc++) {
         tableRows += '<div class="' + uid + '" style="height:10px;border-radius:4px;opacity:' + (1 - r * 0.1) + ';"></div>';
       }
       tableRows += '</div>';
@@ -458,9 +458,9 @@ _RENDERERS['shimmer_text'] = function(b) {
   var uid   = 'st' + Math.random().toString(36).substr(2, 5);
   var text  = _esc(b.text || '');
   var size  = _esc(b.size  || '2rem');
-  var from  = b.from  || '#4f46e5';
-  var to    = b.to    || '#8b5cf6';
-  var via   = b.via   || '#ffffff';
+  var from  = _safe_css(b.from, '#4f46e5');
+  var to    = _safe_css(b.to, '#8b5cf6');
+  var via   = _safe_css(b.via, '#ffffff');
   var speed = b.speed || '2.5';
   var weight = b.weight || '800';
   var align = b.align || 'left';
@@ -578,9 +578,9 @@ _RENDERERS['spotlight_card'] = function(b) {
 // Card or section with an animated gradient border that rotates.
 _RENDERERS['animated_border'] = function(b) {
   var uid    = 'ab' + Math.random().toString(36).substr(2, 5);
-  var from   = b.from   || b.accent || '#4f46e5';
-  var to     = b.to     || '#8b5cf6';
-  var via    = b.via    || '#0ea5e9';
+  var from   = _safe_css(b.from || b.accent, '#4f46e5');
+  var to     = _safe_css(b.to, '#8b5cf6');
+  var via    = _safe_css(b.via, '#0ea5e9');
   var speed  = b.speed  || '3';
   var pad    = b.padding || '20px';
   var radius = b.radius  || '12px';
@@ -655,7 +655,7 @@ _RENDERERS['csv_import'] = function(b) {
     + 'fi.addEventListener("change",function(){'
       + 'nm.textContent=fi.files.length?fi.files[0].name:"";'
       + 'btn.disabled=!fi.files.length;'
-      + 'btn.style.background=fi.files.length?"' + _esc(accent) + '":"#94a3b8";'
+      + 'btn.style.background=fi.files.length?"' + _escJs(accent) + '":"#94a3b8";'
       + 'btn.style.cursor=fi.files.length?"pointer":"not-allowed";'
     + '});'
     + 'btn.addEventListener("click",function(){'
@@ -671,14 +671,14 @@ _RENDERERS['csv_import'] = function(b) {
               + 'st.textContent=d.imported+" imported \xb7 "+d.updated+" updated \xb7 "+d.skipped+" skipped";'
               + 'st.style.color="#16a34a";'
             + '}else{st.textContent="Error: "+(res&&res.error||"unknown");st.style.color="#ef4444";}'
-            + 'btn.disabled=false;btn.style.background="' + _esc(accent) + '";btn.style.cursor="pointer";'
+            + 'btn.disabled=false;btn.style.background="' + _escJs(accent) + '";btn.style.cursor="pointer";'
             + 'fi.value="";nm.textContent="";'
           + '})'
           + '.withFailureHandler(function(err){'
             + 'st.textContent="Failed: "+(err&&err.message||"unknown");st.style.color="#ef4444";'
-            + 'btn.disabled=false;btn.style.background="' + _esc(accent) + '";btn.style.cursor="pointer";'
+            + 'btn.disabled=false;btn.style.background="' + _escJs(accent) + '";btn.style.cursor="pointer";'
           + '})'
-          + '.a2uiAction("gas:sheet_import_csv",{data:{csv:e.target.result},config:{sheet:"' + _esc(sheet) + '",mapping:"' + _esc(mapping) + '"},appConfig:(window.__A2UI_SCHEMA__||{}).app||{}});'
+          + '.a2uiAction("gas:sheet_import_csv",{data:{csv:e.target.result},config:{sheet:"' + _escJs(sheet) + '",mapping:"' + _escJs(mapping) + '"},appConfig:(window.__A2UI_SCHEMA__||{}).app||{}});'
       + '};'
       + 'r.readAsText(f);'
     + '});'

@@ -190,7 +190,7 @@ _RENDERERS['floating_orbs'] = function(b) {
     var del = (i * 1.8).toFixed(1) + 's';
     orbDivs += '<div style="position:absolute;pointer-events:none;' +
       'width:' + sz + 'px;height:' + sz + 'px;' +
-      'left:' + (o.x || 50) + '%;top:' + (o.y || 50) + '%;' +
+      'left:' + (_safeNum(o.x, 0) || 50) + '%;top:' + (_safeNum(o.y, 0) || 50) + '%;' +
       'transform:translate(-50%,-50%);' +
       'background:radial-gradient(circle at 40% 40%,' + _esc(o.colour) + ' 0%,transparent 68%);' +
       'filter:blur(' + blur + 'px);' +

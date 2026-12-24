@@ -182,7 +182,7 @@ _RENDERERS['theme_toggle'] = function(b) {
     '<script>(function(){' +
     'var btn=document.getElementById("' + uid + '");' +
     'var darkBg="' + darkBg + '";' +
-    'var ld="' + _esc(labelDark) + '",ll="' + _esc(labelLight) + '";' +
+    'var ld="' + _escJs(labelDark) + '",ll="' + _escJs(labelLight) + '";' +
     'var dark=' + (b.initial === 'dark' ? 'true' : 'false') + ';' +
     'btn.addEventListener("click",function(){' +
     'dark=!dark;' +

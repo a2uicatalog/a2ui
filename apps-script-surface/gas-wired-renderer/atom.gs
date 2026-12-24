@@ -324,6 +324,22 @@ function _hrefIsSafe(value) {
   return _HREF_SAFE_SCHEMES[m[1].toLowerCase()] ? v : '';
 }
 
+// Text inside a quoted string of a script the atom writes: escaped as for markup, and a backslash or a line break cannot end the string.
+function _escJs(v) {
+  return _esc(v).replace(/\\/g, '\\\\').replace(/[\n\r\u2028\u2029]/g, ' ');
+}
+
+// A whole style from a payload, for a style attribute: one that would fetch something or leave the attribute is left out.
+function _safeStyle(v) {
+  v = String(v || '');
+  return /[\\<>]|\b(?:url|src|image|image-set|-webkit-image-set|cross-fade|element|expression)\s*\(/i.test(v) ? '' : v.replace(/"/g, "'");
+}
+
+// A number, or a string that is one, unchanged; anything else gives d. For figures written into a style, a tag name or a script.
+function _safeNum(v, d) {
+  return typeof v === 'number' || (typeof v === 'string' && /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v)) ? v : d;
+}
+
 // Script-safe JSON (2026-10-01): JSON.stringify, with < > & ' U+2028 U+2029 written as \u escapes. Still valid JSON that parses to the SAME
 // value, but it can no longer close a <script>, open a tag, or end a single-quoted attribute. Every server-side JSON.stringify in the
 // renderer files goes through this (rewritten mechanically; client code inside string literals is untouched). Python twin: _js_json.
@@ -443,11 +459,12 @@ function _a11yFix(h, b) {
   // Work on real tags only. A payload can put '<svg' or ' onclick=' inside a quoted attribute value (a title, say), where it is data; matching it with a
   // plain regex and writing attributes there would close the value early and let the rest become markup. So: script/style blocks are set aside, the rest is
   // split into tags and text with a quote-aware tag pattern, and every test below looks at attribute NAMES only (quoted values blanked out).
+  h = h.replace(/[\u0001\u0002]/g, '');
   var keep = [], hit = false, rm = '';
   var s = h.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, function(m) { keep.push(m); return '\u0001' + (keep.length - 1) + '\u0002'; });
   var T = s.split(/(<\/?[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>)/);
   var nm = null;
-  function name() { return nm === null ? (nm = _esc(_a11yName(b))) : nm; }
+  function name() { return nm === null ? (nm = _esc(_a11yName(b).replace(/[\u0001\u0002]/g, ''))) : nm; }
   function bare(at) { return at.replace(/"[^"]*"|'[^']*'/g, '""'); }
   function has(at, re) { return re.test(bare(at)); }
   var CTRL = /^(a|button|input|select|textarea|summary|label|option|details|svg|path|circle|rect|g|line|polygon|text)$/;
@@ -578,7 +595,7 @@ _RENDERERS['text_block'] = function(b) {
 };
 
 _RENDERERS['heading'] = function(b) {
-  var level = b.level || 2;
+  var level = _safeNum(b.level || 2, 2);
   return '<h' + level + ' data-cb="node" data-key="' + _ckey(b.text, 'heading') + '" class="asw-heading">' + _esc(b.text) + '</h' + level + '>';
 };
 
@@ -591,7 +608,7 @@ _RENDERERS['presence_bar'] = function(b) {
 };
 
 _RENDERERS['subheading'] = function(b) {
-  var level = b.level || 3;
+  var level = _safeNum(b.level || 3, 3);
   // Condensed/blueprint heading treatment — mirrors web_article.py's
   // _render_subheading, opt-in only (2026-07-24).
   var style = b.condensed
@@ -920,7 +937,7 @@ _RENDERERS['lesson_nav'] = function(b) {
   var moduleLabel = b.module_label ? '<div class="asw-lesson-nav-module">' + _esc(b.module_label) + '</div>' : '';
   
   var checkbox = b.show_completion ? 
-    '<label class="asw-complete-row"><input type="checkbox" onchange="if(typeof localStorage !== \'undefined\'){localStorage.setItem(\'complete-\' + ' + _jsJson(b.current_title) + ', this.checked);}"> Mark as complete</label>' : '';
+    '<label class="asw-complete-row"><input type="checkbox" onchange="if(typeof localStorage !== \'undefined\'){localStorage.setItem(\'complete-\' + ' + _esc(_jsJson(String(b.current_title))) + ', this.checked);}"> Mark as complete</label>' : '';
 
   return '<div data-cb="node" data-key="' + _ckey(b.current_title, 'lesson_nav') + '" class="asw-lesson-nav">' +
          prevHtml +
@@ -948,7 +965,7 @@ _RENDERERS['course_progress_card'] = function(b) {
     modsHtml += '<div data-cb="item" data-key="' + mKey + '" class="asw-course-module">' +
                 '<div class="asw-course-mod-row">' +
                 '<span data-cb="label" data-key="' + mKey + '" class="asw-course-mod-name">' + _esc(m.title) + '</span>' +
-                '<span class="asw-course-mod-pct">' + ld + '/' + lt + '</span>' +
+                '<span class="asw-course-mod-pct">' + _esc(ld) + '/' + _esc(lt) + '</span>' +
                 '</div>' +
                 '<div class="asw-course-bar-track">' +
                 '<div class="asw-course-bar-fill" style="width:' + mpct + '%;background:' + accent + ';"></div>' +
@@ -2130,7 +2147,7 @@ _RENDERERS['changelog_entry'] = function(b) {
     var mapped = type_map[tname];
     var col = mapped ? mapped[0] : '#6b7280';
     var lbl = mapped ? mapped[1] : (tname.charAt(0).toUpperCase() + tname.slice(1));
-    body += '<div style="margin-bottom:8px;"><span style="display:inline-block;padding:1px 8px;border-radius:4px;background:' + col + '22;color:' + dk(col) + ';font-size:0.72rem;font-weight:700;text-transform:uppercase;margin-bottom:4px;">' + lbl + '</span>';
+    body += '<div style="margin-bottom:8px;"><span style="display:inline-block;padding:1px 8px;border-radius:4px;background:' + col + '22;color:' + dk(col) + ';font-size:0.72rem;font-weight:700;text-transform:uppercase;margin-bottom:4px;">' + _esc(lbl) + '</span>';
     body += '<ul style="margin:0;padding-left:18px;">';
     for (var m = 0; m < txts.length; m++) {
       var inlineText = typeof _md_inline === 'function' ? _md_inline(txts[m]) : _esc(txts[m]);
@@ -2382,7 +2399,7 @@ _RENDERERS['color_swatch_grid'] = function(b) {
   var cols = Math.min(colors.length || 4, 6);
   var items = colors.map(function(c){
     return '<div data-cb="item" data-key="' + _esc(c.hex||'') + '" style="display:flex;flex-direction:column;gap:4px;">' +
-      '<div style="width:100%;height:40px;background:' + _esc(c.hex||'#e5e7eb') + ';border-radius:4px;"></div>' +
+      '<div style="width:100%;height:40px;background:' + _safe_css(c.hex||'#e5e7eb','#e5e7eb') + ';border-radius:4px;"></div>' +
       '<div data-cb="label" data-key="' + _esc(c.hex||'') + '" style="font-size:0.65rem;color:var(--muted,#5f6368);text-align:center;">' + _esc(c.name||'') + '</div>' +
       '<div style="font-size:0.6rem;color:var(--muted,#5f6368);text-align:center;font-family:monospace;">' + _esc(c.hex||'') + '</div></div>';
   }).join('');
@@ -2467,7 +2484,7 @@ _RENDERERS['table_of_contents'] = function(b) {
 
 _RENDERERS['reading_progress_bar'] = function(b) {
   var color = b.color || '#7c3aed';
-  var pct = b.percentage || 45;
+  var pct = _safeNum(b.percentage, 0) || 45;
   return '<div style="margin:1rem 0;">' +
     '<div style="font-size:0.75rem;color:var(--muted,#5f6368);margin-bottom:4px;">Reading progress</div>' +
     '<div style="height:3px;background:#e5e7eb;border-radius:2px;">' +
@@ -2527,7 +2544,7 @@ _RENDERERS['tabs'] = function(b) {
 
 _RENDERERS['gallery'] = function(b) {
   var images = b.images || [];
-  var cols = b.cols || 3;
+  var cols = _safeNum(b.cols, 0) || 3;
   var caption = b.caption || '';
   var gid = 'g' + Math.random().toString(36).substr(2,6);
   var css = '<style>' +
@@ -2598,6 +2615,7 @@ _RENDERERS['carousel'] = function(b) {
 _RENDERERS['actual_vs_estimate'] = function(b) {
   var unit = b.unit === undefined ? '' : String(b.unit);
   var isPrefix = unit && !/^\s/.test(unit) && unit.length <= 3 && !/^[a-z]+$/i.test(unit.trim());
+  unit = _esc(unit);  // after isPrefix, which goes by the unit's length
   function fmt(v) {
     if (v === undefined || v === null || v === '') return '\u2014';
     var n = Number(v);
@@ -2605,7 +2623,7 @@ _RENDERERS['actual_vs_estimate'] = function(b) {
     var txt = Math.abs(n - Math.round(n)) < 0.005 ? String(Math.round(n)) : n.toFixed(2);
     return isPrefix ? unit + txt : txt + unit;
   }
-  var accent = b.accent || '#0f766e';
+  var accent = _safe_css(b.accent, '') || '#0f766e';
   var cells = [[b.actual_label || 'Actual', fmt(b.actual), '#1B1E1A'],
                [b.estimate_label || 'Estimated', fmt(b.estimate), '#5a5a52']];
   var a = Number(b.actual), e = Number(b.estimate);
@@ -3141,7 +3159,7 @@ _RENDERERS['tabbed_code'] = function(b) {
     return '<style>#tc_' + uid + '_' + i + ':checked ~ .tcp_' + uid + ' > div:nth-child(' + (i+1) + '){display:block!important;}</style>';
   }).join('');
   var panels = '<div class="tcp_' + uid + '">' + tabs.map(function(t, i){
-    return '<div style="' + (i===0?'display:block':'display:none') + '"><pre style="margin:0;padding:16px;background:#1e1e2e;font-size:0.82rem;color:#e2e8f0;overflow:auto;"><code>' + _esc(t.code||'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>') + '</code></pre></div>';
+    return '<div style="' + (i===0?'display:block':'display:none') + '"><pre style="margin:0;padding:16px;background:#1e1e2e;font-size:0.82rem;color:#e2e8f0;overflow:auto;"><code>' + _esc(t.code||'').replace(/&gt;/g,'>') + '</code></pre></div>';
   }).join('') + '</div>';
   return '<div style="border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);overflow:hidden;margin:1.2rem 0;">' +
     perTab + inputs + '<div style="display:flex;background:#f9fafb;border-bottom:1px solid #e5e7eb;">' + labels + '</div>' + panels + '</div>';
@@ -3253,8 +3271,8 @@ _RENDERERS['api_param_table'] = function(b) {
 };
 
 _RENDERERS['pagination'] = function(b) {
-  var current = b.current_page || b.current || 1;
-  var total = b.total_pages || b.total || 1;
+  var current = _safeNum(b.current_page || b.current, 0) || 1;
+  var total = _safeNum(b.total_pages || b.total, 0) || 1;
   var prev = current > 1 ? '<button style="padding:6px 12px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:6px;border-radius:var(--a2ui-radius-sm,6px);background:#ffffff;background:var(--a2ui-surface,#ffffff);cursor:pointer;font-size:0.82rem;color:#374151;">← Prev</button>' : '';
   var next = current < total ? '<button style="padding:6px 12px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;cursor:pointer;font-size:0.82rem;color:#374151;">Next →</button>' : '';
   var info = '<span style="font-size:0.82rem;color:var(--muted,#5f6368);">Page ' + current + ' of ' + total + '</span>';
@@ -3552,7 +3570,7 @@ _RENDERERS['poll_block'] = function(b) {
     var k = opt.id || opt.text || '';
     return '<div data-cb="bar" data-key="' + _esc(String(k)) + '" style="margin-bottom:12px;">' +
       '<div style="display:flex;justify-content:space-between;font-size:0.85rem;font-weight:500;color:#374151;margin-bottom:4px;">' +
-      '<span data-cb="label" data-key="' + _esc(String(k)) + '">' + _esc(opt.text||'') + '</span><span>' + (opt.votes||0) + ' votes (' + pct + '%)</span></div>' +
+      '<span data-cb="label" data-key="' + _esc(String(k)) + '">' + _esc(opt.text||'') + '</span><span>' + _esc(opt.votes||0) + ' votes (' + pct + '%)</span></div>' +
       '<div style="height:24px;background:#fafafa;background:var(--a2ui-surface-muted,#fafafa);border-radius:6px;border-radius:var(--a2ui-radius-sm,6px);overflow:hidden;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);">' +
       '<div style="width:' + pct + '%;height:100%;background:#7c3aed;opacity:0.15;border-radius:5px;"></div></div></div>';
   }).join('');
@@ -3640,7 +3658,7 @@ _RENDERERS['segmented_control'] = function(b) {
   var uid = Math.random().toString(36).substr(2,6);
   var options = b.options || [];
   var selected = b.selected_value || b.selected || '';
-  var name = b.name || 'seg';
+  var name = _esc(b.name || 'seg');
   var label = b.label || '';
   var norm = options.map(function(o){ var v = typeof o === 'string' ? o : (o && typeof o === 'object' ? o.value : ''), l = typeof o === 'string' ? o : (o && typeof o === 'object' ? o.label : ''); return {value: _esc(v == null ? '' : String(v)), label: _esc(l == null ? '' : String(l))}; });
   if (!selected && norm.length) selected = norm[0].value;
@@ -3658,7 +3676,7 @@ _RENDERERS['zoomable_image'] = function(b) {
   var uid = Math.random().toString(36).substr(2,6);
   var url = b.image_url || b.url || '';
   var alt = b.alt_text || b.alt || '';
-  var factor = b.zoom_factor || 1.5;
+  var factor = _safeNum(b.zoom_factor, 0) || 1.5;
   return '<style>.zi' + uid + '{overflow:hidden;border-radius:10px;cursor:zoom-in;border:1px solid #e5e7eb;}.zi' + uid + ' img{width:100%;display:block;transition:transform .4s ease;}.zi' + uid + ':hover img{transform:scale(' + factor + ');}</style>' +
     '<div data-cb="node" data-key="' + _ckey(b.image_url, 'zoomable_image') + '" style="margin:1rem 0;"><div class="zi' + uid + '"><img src="' + _esc(url) + '" alt="' + _esc(alt) + '"></div>' +
     '<div style="font-size:0.75rem;color:var(--muted,#5f6368);text-align:center;margin-top:4px;">Hover to zoom</div></div>';
@@ -4052,7 +4070,7 @@ _RENDERERS['code_snippet_pair'] = function(b) {
   if (!snippets.length && (b.before || b.code1)) snippets = [{label:b.label1||'Snippet 1',code:b.code1||b.before,language:b.language||''},{label:b.label2||'Snippet 2',code:b.code2||b.after,language:b.language||''}];
   var cols = snippets.map(function(s){
     return '<div style="flex:1;min-width:0;"><div style="font-size:0.72rem;font-weight:700;color:#6b7280;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.06em;">' + _esc(s.label||'') + '</div>' +
-      '<pre style="margin:0;padding:12px;background:#1e1e2e;border-radius:8px;overflow-x:auto;font-size:0.8rem;color:#e2e8f0;"><code>' + _esc(s.code||'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>') + '</code></pre></div>';
+      '<pre style="margin:0;padding:12px;background:#1e1e2e;border-radius:8px;overflow-x:auto;font-size:0.8rem;color:#e2e8f0;"><code>' + _esc(s.code||'') + '</code></pre></div>';
   }).join('');
   return '<div style="display:flex;gap:12px;margin:1.2rem 0;flex-wrap:wrap;">' + cols + '</div>';
 };
@@ -4270,7 +4288,7 @@ function _svg_progress_circleGas(b) {
 
 _RENDERERS['form'] = function(b) {
   var uid = Math.random().toString(36).substr(2, 6);
-  var action = b.action || '';
+  var action = _md_url_ok(b.action || '') ? (b.action || '') : '';
   var method = b.method || 'post';
   var submitLabel = b.submit_label || 'Submit';
   var blocks = b.blocks || [];
@@ -4369,9 +4387,9 @@ _RENDERERS['file_upload'] = function(b) {
         'var isPdf=/\\.pdf$/i.test(f.name)||f.type==="application/pdf";' +
         'status.textContent="Reading "+f.name+"…";' +
         'function deliver(text){' +
-          'var host=document.getElementById("a2ui-' + _esc(targetId) + '");' +
+          'var host=document.getElementById("a2ui-' + _escJs(targetId) + '");' +
           'var el=host&&host.querySelector("input:not([type=checkbox]),textarea");' +
-          'if(!el){status.textContent="No target field \\"' + _esc(targetId) + '\\" found.";return;}' +
+          'if(!el){status.textContent="No target field \\"' + _escJs(targetId) + '\\" found.";return;}' +
           'el.value=text;el.dispatchEvent(new Event("input",{bubbles:true}));' +
           'status.textContent="Loaded "+f.name+" ("+text.length+" chars).";' +
         '}' +
@@ -4673,7 +4691,7 @@ _RENDERERS['form_slider'] = function(b) {
     (label ? '<span class="fsl-label-' + uid + '">' + _esc(label) + '</span>' : '<span></span>') +
     '<span class="fsl-value-' + uid + '" id="fsl-val-' + uid + '">' + _esc(String(value)) + _esc(unit) + '</span>' +
     '</div>' +
-    '<input type="range" aria-label="' + _esc(label || name) + '" class="fsl-range-' + uid + '" name="' + _esc(name) + '" min="' + _esc(String(min)) + '" max="' + _esc(String(max)) + '" step="' + _esc(String(step)) + '" value="' + _esc(String(value)) + '" oninput="document.getElementById(\'fsl-val-' + uid + '\').textContent=this.value+\'' + _esc(unit) + '\'">' +
+    '<input type="range" aria-label="' + _esc(label || name) + '" class="fsl-range-' + uid + '" name="' + _esc(name) + '" min="' + _esc(String(min)) + '" max="' + _esc(String(max)) + '" step="' + _esc(String(step)) + '" value="' + _esc(String(value)) + '" oninput="document.getElementById(\'fsl-val-' + uid + '\').textContent=this.value+\'' + _esc(_jsJson(String(unit)).slice(1, -1)) + '\'">' +
     '<div class="fsl-minmax-' + uid + '"><span>' + _esc(String(min)) + _esc(unit) + '</span><span>' + _esc(String(max)) + _esc(unit) + '</span></div>' +
     '</div>';
 };
@@ -4765,7 +4783,7 @@ _RENDERERS['follow_up_chips'] = function(b) {
     }
     var onclick = '';
     if (action) {
-      onclick = ' onclick="google.script.run.withFailureHandler(function(){}).withSuccessHandler(function(){}).handleChipAction(' + _jsJson(action) + ')"';
+      onclick = ' onclick="google.script.run.withFailureHandler(function(){}).withSuccessHandler(function(){}).handleChipAction(' + _esc(_jsJson(action)) + ')"';
     }
     chipsHtml += '<button data-cb="item" data-key="' + _esc(text) + '" class="fuc-chip-' + uid + '"' + onclick + (action ? ' style="cursor:pointer;"' : '') + '>' + _esc(text) + '</button>';
   }
@@ -5534,7 +5552,7 @@ _RENDERERS['numbered_list'] = function(b) {
     var border = _t.border;
     var numC = accent + '44';  // accent-tinted ghost number, reads on both grounds
     var cardsHtml = items.map(function(item, i) {
-      var num = item.number || (i + 1);
+      var num = _esc(item.number || (i + 1));
       var topBorder = i > 0 ? ('border-top:1px solid ' + border + ';') : '';
       var tagsHtml = (item.tags || []).map(function(t) {
         return '<span style="font-family:ui-monospace,monospace;font-size:10.5px;text-transform:uppercase;letter-spacing:0.05em;padding:2px 8px;border:1px solid ' + accent + '55;color:' + accent + ';border-radius:3px;margin-right:6px;">' + _esc(t) + '</span>';
@@ -6057,8 +6075,8 @@ _RENDERERS['split_pane'] = function(b) {
   var uid    = Math.random().toString(36).substr(2, 6);
   var left   = b.left  || {};
   var right  = b.right || {};
-  var leftBg  = left.bg  || left.background  || b.left_bg  || '#f8fafc';
-  var rightBg = right.bg || right.background || b.right_bg || '#fff';
+  var leftBg  = _safe_css(left.bg  || left.background  || b.left_bg, '#f8fafc');
+  var rightBg = _safe_css(right.bg || right.background || b.right_bg, '#fff');
   var leftBlocks  = renderAtoms(left.blocks  || []);
   var rightBlocks = renderAtoms(right.blocks || []);
   return '<style>@media(max-width:600px){.sp-' + uid + '{grid-template-columns:1fr!important;}.sp-' + uid + '>div:last-child{border-left:none!important;border-top:1px solid #e5e7eb;}}</style>' +
@@ -6112,8 +6130,8 @@ _RENDERERS['palette'] = function(b) {
   var accent2 = b.accent2 || b.accent || '#8b5cf6';
   var text    = b.text_color    || '';
   var bg      = b.bg_color      || '';
-  var muted   = b.muted_color   || '';
-  var gap     = b.block_gap     || '1.25rem';
+  var muted   = _safe_css(b.muted_color, '');
+  var gap     = _safe_css(b.block_gap, '1.25rem');
   var extra   = '';
   if (text)  extra += '--text:' + _esc(text) + ';';
   if (bg)    extra += '--bg:'   + _esc(bg)   + ';';
@@ -6199,7 +6217,7 @@ _RENDERERS['sheet_form'] = function(b) {
     var inp  = '';
     var base = 'id="' + fid + '" name="' + name + '" style="width:100%;padding:8px 10px;border:1px solid var(--border,#e5e7eb);border-radius:6px;font-size:0.875rem;font-family:inherit;background:var(--bg,#fff);color:var(--text,#111827);"' + req;
     if (f.type === 'textarea') {
-      inp = '<textarea ' + base + ' rows="' + (f.rows || 3) + '"></textarea>';
+      inp = '<textarea ' + base + ' rows="' + (_safeNum(f.rows, 0) || 3) + '"></textarea>';
     } else if (f.type === 'select' && f.options) {
       var opts = f.options.map(function(o){ return '<option value="' + _esc(o) + '">' + _esc(o) + '</option>'; }).join('');
       inp = '<select ' + base + '>' + opts + '</select>';
@@ -6287,7 +6305,7 @@ function _journeyPalette(b) {
   for (var k in src) base[k] = src[k];
   var overrides = b.palette || {};
   for (var k2 in overrides) {
-    if (base.hasOwnProperty(k2) && overrides[k2]) base[k2] = overrides[k2];
+    if (base.hasOwnProperty(k2) && overrides[k2]) base[k2] = _safe_css(overrides[k2], base[k2]);
   }
   return base;
 }
@@ -6664,9 +6682,9 @@ _RENDERERS['option_plan_builder'] = function(b) {
       '<label data-cb="item" data-key="' + keyAttr + '" for="' + cid + '" style="display:flex;align-items:center;justify-content:space-between;' +
       'padding:8px 4px;border-bottom:1px solid #f1f3f4;cursor:pointer;font-size:0.85rem;color:#3c4043;">' +
       '<span data-cb="label" data-key="' + keyAttr + '"><input type="checkbox" id="' + cid + '" class="opb-input-' + uid + '" ' +
-      'data-price="' + priceDelta + '" data-label="' + _esc(label) + '" ' +
+      'data-price="' + _esc(priceDelta) + '" data-label="' + _esc(label) + '" ' +
       (defaultOn ? 'checked' : '') + ' style="margin-right:8px;">' + _esc(label) + '</span>' +
-      '<span style="color:#5f6368;">' + sign + priceDelta + '</span>' +
+      '<span style="color:#5f6368;">' + sign + _esc(priceDelta) + '</span>' +
       '</label>';
   }
 

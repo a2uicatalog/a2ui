@@ -25,7 +25,7 @@ _RENDERERS['headline_list'] = function(b) {
       : _esc(item.title || '');
     var itemKey = _esc(item.title || '');
     return '<div data-cb="item" data-key="' + itemKey + '" style="display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid var(--border,rgba(255,255,255,0.08))">' +
-      '<span style="flex:0 0 28px;height:28px;border-radius:50%;background:' + accent + ';color:#fff;font-size:0.78rem;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:2px">' + rank + '</span>' +
+      '<span style="flex:0 0 28px;height:28px;border-radius:50%;background:' + accent + ';color:#fff;font-size:0.78rem;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:2px">' + _esc(rank) + '</span>' +
       '<div style="flex:1;min-width:0">' +
       '<p data-cb="label" data-key="' + itemKey + '" style="margin:0;font-size:1rem;font-weight:700;line-height:1.45;color:var(--text,#f9fafb)">' + titleEl + '</p>' +
       (tagHtml || meta ? '<p style="margin:5px 0 0;font-size:0.75rem;color:var(--muted,#9ca3af)">' + tagHtml + meta + '</p>' : '') +

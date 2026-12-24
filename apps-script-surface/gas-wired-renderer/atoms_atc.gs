@@ -343,11 +343,11 @@ _RENDERERS['atc_vectoring'] = function (b) {
     (weatherSrc ?
       'window.A2UI_DATA=window.A2UI_DATA||{};window.A2UI_CALLBACKS=window.A2UI_CALLBACKS||{};' +
       '(function(){function wx(d){if(!d)return;' +
-        'subEl.textContent="RWY ' + _esc(runway) + ' \\u00b7 INTERCEPT ' + interceptAlt + 'FT \\u00b7 "+' +
+        'subEl.textContent="RWY ' + _escJs(runway) + ' \\u00b7 INTERCEPT ' + interceptAlt + 'FT \\u00b7 "+' +
           '(d.wind||"")+" "+(d.temp||"")+" "+(d.qnh||"");}' +
-        'var prev=window.A2UI_CALLBACKS["' + _esc(weatherSrc) + '"];' +
-        'window.A2UI_CALLBACKS["' + _esc(weatherSrc) + '"]=function(d){wx(d);if(typeof prev==="function")prev(d);};' +
-        'if(window.A2UI_DATA["' + _esc(weatherSrc) + '"])wx(window.A2UI_DATA["' + _esc(weatherSrc) + '"]);' +
+        'var prev=window.A2UI_CALLBACKS["' + _escJs(weatherSrc) + '"];' +
+        'window.A2UI_CALLBACKS["' + _escJs(weatherSrc) + '"]=function(d){wx(d);if(typeof prev==="function")prev(d);};' +
+        'if(window.A2UI_DATA["' + _escJs(weatherSrc) + '"])wx(window.A2UI_DATA["' + _escJs(weatherSrc) + '"]);' +
       '})();' : '') +
 
     // ── loop ──

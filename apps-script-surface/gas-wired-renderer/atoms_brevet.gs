@@ -397,8 +397,8 @@ _RENDERERS['brevet_automatismes'] = function(b) {
 // Responds to body.asw-dark-theme via MutationObserver — decoupled from theme_toggle.
 _RENDERERS['hub'] = function(b) {
   var subjects = b.subjects || [];
-  var bg  = b.background     || '#0f172a';  // dark mode content colour
-  var nav = b.nav_background || bg;         // dark mode nav bar colour
+  var bg  = _safe_css(b.background, '') || '#0f172a';  // dark mode content colour
+  var nav = _safe_css(b.nav_background, '') || bg;         // dark mode nav bar colour
   var uid = 'hub' + Math.random().toString(36).substr(2, 8);
   if (!subjects.length) return '';
 
@@ -432,7 +432,7 @@ _RENDERERS['hub'] = function(b) {
   for (var si = 0; si < subjects.length; si++) {
     var subj    = subjects[si];
     var slides  = subj.slides || [];
-    var accent  = subj.color || '#4f46e5';
+    var accent  = _safe_css(subj.color, '') || '#4f46e5';
     colorsJs   += (si ? ',' : '') + '"' + accent + '"';
     countsJs   += (si ? ',' : '') + slides.length;
 
@@ -470,7 +470,7 @@ _RENDERERS['hub'] = function(b) {
   // Subject tabs — light mode default: dark text on light nav
   var tabsHtml = '<div style="display:flex;gap:5px;overflow-x:auto;padding:10px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;">';
   for (var si2 = 0; si2 < subjects.length; si2++) {
-    var ac2 = subjects[si2].color || '#4f46e5';
+    var ac2 = _safe_css(subjects[si2].color, '') || '#4f46e5';
     var isFirstTab = si2 === 0;
     tabsHtml +=
       '<button id="' + uid + 'T' + si2 + '" ' +
@@ -578,8 +578,8 @@ _RENDERERS['hub'] = function(b) {
 // per-subject exclusive open/close (via native <details>) and slide switching.
 _RENDERERS['hub_rail'] = function(b) {
   var subjects = b.subjects || [];
-  var bg  = b.background     || '#0f172a';  // dark mode content colour
-  var nav = b.nav_background || bg;         // dark mode rail colour
+  var bg  = _safe_css(b.background, '') || '#0f172a';  // dark mode content colour
+  var nav = _safe_css(b.nav_background, '') || bg;         // dark mode rail colour
   var uid = 'hrail' + Math.random().toString(36).substr(2, 8);
   if (!subjects.length) return '';
 
@@ -612,7 +612,7 @@ _RENDERERS['hub_rail'] = function(b) {
   for (var si = 0; si < subjects.length; si++) {
     var subj    = subjects[si];
     var slides  = subj.slides || [];
-    var accent  = subj.color || '#4f46e5';
+    var accent  = _safe_css(subj.color, '') || '#4f46e5';
     var isActiveSubject = si === 0;
     colorsJs   += (si ? ',' : '') + '"' + accent + '"';
     countsJs   += (si ? ',' : '') + slides.length;
