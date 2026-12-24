@@ -979,6 +979,7 @@ def _render_actual_vs_estimate(b: dict) -> str:
     """
     unit = str(b.get("unit", ""))
     is_prefix = bool(unit) and not unit[0].isspace() and len(unit) <= 3 and not unit.strip().isalpha()
+    unit = _cv_esc(unit)  # after is_prefix, which goes by the unit's length
 
     def fmt(v):
         if v is None:
@@ -997,7 +998,7 @@ def _render_actual_vs_estimate(b: dict) -> str:
         try:
             cells.append((b.get("total_label", "Committed"),
                           fmt(float(actual) + float(estimate)),
-                          b.get("accent", "#0f766e")))
+                          _safe_css(b.get("accent"), "#0f766e")))
         except (TypeError, ValueError):
             pass          # non-numeric input: show the two figures, skip the sum
     tiles = "".join(
@@ -2308,7 +2309,7 @@ def _render_person_card(b: dict) -> str:
     )
     links_html = ""
     if b.get("email"):    links_html += f'<a href="mailto:{_cv_esc(b["email"])}" style="color:{_cv_esc(accent)};font-size:12px;text-decoration:none;">✉ {_cv_esc(b["email"])}</a>'
-    if b.get("linkedin"): links_html += f'<a href="{_cv_esc(b["linkedin"])}" style="color:{_cv_esc(accent)};font-size:12px;text-decoration:none;margin-left:10px;">in LinkedIn</a>'
+    if b.get("linkedin"): links_html += f'<a href="{_cv_esc(_safe_href(b["linkedin"]) or "#")}" style="color:{_cv_esc(accent)};font-size:12px;text-decoration:none;margin-left:10px;">in LinkedIn</a>'
     bio_html = f'<div style="font-size:13px;color:#374151;line-height:1.5;margin-bottom:8px;">{_md_inline(b["bio"])}</div>' if b.get("bio") else ""
     return (
         f'<div data-cb="node" data-key="{_ck(b.get("name"), "person_card")}" style="border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:20px;display:flex;gap:16px;align-items:flex-start;margin:0.5rem 0;background:#ffffff;background:var(--a2ui-surface,#ffffff);">'
@@ -10246,7 +10247,7 @@ def _render_encrypted_reveal(atom: dict) -> str:
     size     = atom.get("size", "28px")
     weight   = atom.get("weight", "700")
     color    = atom.get("color", "#f1f5f9")
-    s_color  = atom.get("scramble_color", "#38bdf8")
+    s_color  = _safe_css(atom.get("scramble_color"), "#38bdf8")
     delay    = atom.get("delay", "0s")
     frames   = min(max(atom.get("frames", 8), 3), 20)
     bg       = atom.get("background", "transparent")
@@ -10264,14 +10265,14 @@ def _render_encrypted_reveal(atom: dict) -> str:
         kf_stops.append(
             f'{pct}%{{content:"{scrambled}";color:{_cv_esc(s_color)};}}'
         )
-    kf_stops.append(f'100%{{content:"{_cv_esc(text)}";color:{_cv_esc(color)};}}')
+    kf_stops.append(f'100%{{content:"{_css_str(text)}";color:{_cv_esc(color)};}}')
     kf_body = "".join(kf_stops)
     pad = "24px 28px" if bg != "transparent" else "0"
     br  = "12px" if bg != "transparent" else "0"
     return (
         f'<style>'
         f'@keyframes er_{uid}{{{kf_body}}}'
-        f'.er_{uid}::after{{content:"{_cv_esc(text)}";font-size:{_cv_esc(size)};font-weight:{_cv_esc(weight)};'
+        f'.er_{uid}::after{{content:"{_css_str(text)}";font-size:{_cv_esc(size)};font-weight:{_cv_esc(weight)};'
         f'color:{_cv_esc(color)};letter-spacing:.04em;font-family:monospace;'
         f'animation:er_{uid} {total_dur} steps(1,end) {_cv_esc(delay)} forwards;}}'
         f'.er_wrap_{uid}{{background:{_cv_esc(bg)};border-radius:{br};padding:{pad};margin:1rem 0;}}'
@@ -11253,7 +11254,7 @@ def _render_reveal(b: dict) -> str:
     animation = b.get("animation", "fade_up")
     dur       = b.get("duration", 500)
     base_delay = b.get("delay", 0)
-    stagger   = b.get("stagger_delay", 120)
+    stagger   = b.get("stagger_delay") if isinstance(b.get("stagger_delay"), (int, float)) else 120
     blocks    = b.get("blocks") or []
     reveal_ease = _mo_ease_css(b.get("ease"), "standard") if "ease" in b else "ease-out"  # motion token or four numbers; absent = unchanged
     kf_map = {
@@ -11282,9 +11283,9 @@ def _render_shimmer_text(b: dict) -> str:
     uid  = hashlib.md5(str(b).encode()).hexdigest()[:6]
     text = _html.escape(b.get("text", ""))
     size = b.get("size", "2rem")
-    fr   = b.get("from", "#4f46e5")
-    to   = b.get("to", "#a855f7")
-    via  = b.get("via", "#ffffff")
+    fr   = _safe_css(b.get("from"), "#4f46e5")
+    to   = _safe_css(b.get("to"), "#a855f7")
+    via  = _safe_css(b.get("via"), "#ffffff")
     return (
         f'<style>'
         f'@keyframes st_{uid}{{0%{{background-position:200% center;}}100%{{background-position:-200% center;}}}}'
@@ -11570,9 +11571,9 @@ _RENDERERS["spotlight_card"] = _render_spotlight_card
 def _render_animated_border(b: dict) -> str:
     import hashlib
     uid    = hashlib.md5(str(b).encode()).hexdigest()[:6]
-    fr     = b.get("from", "#4f46e5")
-    to     = b.get("to", "#ec4899")
-    via    = b.get("via", "#a855f7")
+    fr     = _safe_css(b.get("from"), "#4f46e5")
+    to     = _safe_css(b.get("to"), "#ec4899")
+    via    = _safe_css(b.get("via"), "#a855f7")
     blocks = b.get("blocks") or []
     content = b.get("content", "")
     if blocks:
@@ -12267,19 +12268,41 @@ def _render_section_label(b: dict) -> str:
 _RENDERERS["section_label"] = _render_section_label
 
 
+_MML_TAGS = frozenset((
+    'math mrow mi mn mo ms mtext mspace mfrac msqrt mroot mstyle merror mpadded mphantom menclose mfenced msub msup msubsup munder mover munderover '
+    'mmultiscripts mprescripts none mtable mtr mlabeledtr mtd maction semantics annotation').split())
+_MML_ATTRS = frozenset((
+    'display displaystyle scriptlevel mathvariant mathsize mathcolor mathbackground dir class id form fence separator stretchy symmetric maxsize minsize largeop '
+    'movablelimits accent accentunder lspace rspace width height depth voffset linethickness numalign denomalign bevelled align columnalign rowalign '
+    'columnspacing rowspacing columnlines rowlines frame framespacing equalrows equalcolumns columnspan rowspan notation open close separators '
+    'subscriptshift superscriptshift encoding intent arg alttext xmlns').split())
+
+
+def _mml_attributes(text: str) -> str:
+    out = ''
+    for m in re.finditer(r"""([a-zA-Z][a-zA-Z0-9_:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""", text):
+        v = m[2] if m[2] is not None else m[3] if m[3] is not None else m[4]
+        if m[1].lower() in _MML_ATTRS:
+            out += ' ' + m[1] + '="' + re.sub(r"""[<>"']""", lambda c: _cv_esc(c[0]), v) + '"'      # & stays: a value may hold entities
+    return out
+
+
 def _sanitize_mathml(raw: str) -> str:
-    """Defense-in-depth strip of active content from agent-authored MathML.
-    MathML can embed HTML via <annotation-xml encoding="text/html"> and carry
-    event handlers, so remove scripts, annotation-xml, on*= handlers and
-    javascript: URLs before the markup is passed through unescaped."""
-    import re
-    raw = re.sub(r'(?is)<script.*?</script>', '', raw)
-    raw = re.sub(r'(?is)<annotation-xml.*?</annotation-xml>', '', raw)
-    raw = re.sub(r'(?i)\son\w+\s*=\s*"[^"]*"', '', raw)
-    raw = re.sub(r"(?i)\son\w+\s*=\s*'[^']*'", '', raw)
-    raw = re.sub(r'(?i)\son\w+\s*=\s*[^\s>]+', '', raw)
-    raw = re.sub(r'(?i)javascript:', '', raw)
-    return raw
+    """MathML from a payload with only the elements and attributes of the lists above; any other tag comes out as text. Twin of
+    atoms_typography.gs _sanitizeMathml."""
+    src = re.sub(r'<!--[\s\S]*?-->', '', str(raw or ''))
+    src = re.sub(r'<(script|style|annotation-xml)\b[\s\S]*?</\1\s*>', '', src, flags=re.I)
+    out, at = '', 0
+    for m in re.finditer(r"""<(/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s(?:"[^"]*"|'[^']*'|[^"'<>])*)?)>""", src):
+        out += src[at:m.start()].replace('<', '&lt;')
+        at = m.end()
+        if m[2].lower() not in _MML_TAGS:
+            out += m[0].replace('<', '&lt;')
+        elif m[1]:
+            out += '</' + m[2] + '>'
+        else:
+            out += '<' + m[2] + _mml_attributes(m[3]) + ('/>' if re.search(r'/\s*$', m[3]) else '>')
+    return out + src[at:].replace('<', '&lt;')
 
 
 def _render_math_block(b: dict) -> str:
@@ -12429,11 +12452,11 @@ def _motion_scale_css(b: dict) -> str:
 def _render_palette(b: dict) -> str:
     accent  = b.get("accent", "#4f46e5")
     accent2 = b.get("accent2", b.get("accent", "#8b5cf6"))
-    gap     = b.get("block_gap", "1.25rem")
+    gap     = _safe_css(b.get("block_gap"), "1.25rem")
     extra   = ""
     if b.get("text_color"): extra += f"--text:{_cv_esc(b['text_color'])};"
     if b.get("bg_color"):   extra += f"--bg:{_cv_esc(b['bg_color'])};"
-    if b.get("muted_color"):extra += f"--muted:{_cv_esc(b['muted_color'])};"
+    if b.get("muted_color"):extra += f"--muted:{_safe_css(b['muted_color'], 'inherit')};"
     extra += _token_css(b)
     extra += _motion_scale_css(b)
     extra += _motion_policy_var(b)
@@ -13737,7 +13760,7 @@ def _render_changelog_entry(b: dict) -> str:
     body = ''
     for t, txts in groups.items():
         col, lbl = type_map.get(t, ('#6b7280', t.title()))
-        body += f'<div style="margin-bottom:8px;"><span style="display:inline-block;padding:1px 8px;border-radius:4px;background:{col}22;color:{_dk(col)};font-size:0.72rem;font-weight:700;text-transform:uppercase;margin-bottom:4px;">{lbl}</span>'
+        body += f'<div style="margin-bottom:8px;"><span style="display:inline-block;padding:1px 8px;border-radius:4px;background:{col}22;color:{_dk(col)};font-size:0.72rem;font-weight:700;text-transform:uppercase;margin-bottom:4px;">{_esc(lbl)}</span>'
         body += '<ul style="margin:0;padding-left:18px;">' + ''.join(f'<li style="font-size:0.85rem;color:#374151;">{_md_inline(txt)}</li>' for txt in txts) + '</ul></div>'
     return (f'<div data-cb="node" data-key="{_ck(b.get("version"), "changelog_entry")}" style="border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:16px 20px;margin:1.2rem 0;">'
             f'{header}{body}</div>')
@@ -13941,7 +13964,7 @@ _RENDERERS['collapsible_panel'] = _render_collapsible_panel
 
 def _render_color_swatch_grid(b: dict) -> str:
     colors = b.get('colors', [])
-    cols = b.get('cols', 4)
+    cols = _safe_num(b.get('cols'), 4)
     swatches = ''
     for c in colors:
         if isinstance(c, str):
@@ -14708,7 +14731,7 @@ _RENDERERS['further_reading'] = _render_further_reading
 
 def _render_gallery(b: dict) -> str:
     images = b.get('images', [])
-    cols = b.get('columns', 3)
+    cols = _safe_num(b.get('columns'), 3)
     gap = b.get('gap', '8px')
     caption = b.get('caption', '')
     imgs = ''
@@ -15116,7 +15139,7 @@ _RENDERERS['keyboard_shortcut'] = _render_keyboard_shortcut
 
 def _render_label_value_grid(b: dict) -> str:
     items = b.get('items', [])
-    cols = b.get('columns', 2)
+    cols = _safe_num(b.get('columns'), 2)
     cells = ''
     for item in items:
         label = item.get('label', '') if isinstance(item, dict) else str(item)
@@ -15618,7 +15641,7 @@ def _render_quiz_block(b: dict) -> str:
                       f'onchange="(function(el,correct){{var opts=document.querySelectorAll(\'[id^=opt{uid}_]\');'
                       f'opts.forEach(function(o,j){{o.style.borderColor=j==correct?\'#16a34a\':\'#dc2626\';'
                       f'o.style.background=j==correct?\'#f0fdf4\':\'#fef2f2\';}});'
-                      f'var ex=document.getElementById(\'ex{uid}\');if(ex)ex.style.display=\'block\';}})(this,{_cv_esc(correct)})" '
+                      f'var ex=document.getElementById(\'ex{uid}\');if(ex)ex.style.display=\'block\';}})(this,{_cv_esc(correct if _safe_num(correct, None) is not None else _js_json(str(correct)))})" '
                       f'style="accent-color:#4f46e5;">'
                       f'<span>{_esc(text)}</span></label>')
     exp_html = (f'<div id="ex{uid}" style="display:none;margin-top:8px;padding:10px 14px;'
@@ -15762,7 +15785,7 @@ def _render_roadmap(b: dict) -> str:
         name = phase.get('name') or phase.get('label', '')
         status = phase.get('status', 'planned')
         items = phase.get('items', [])
-        fg, status_label = status_cfg.get(status, ('#9ca3af', status))
+        fg, status_label = status_cfg.get(status, ('#9ca3af', _cv_esc(status)))
         html += (f'<div style="margin-bottom:12px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);overflow:hidden;">'
                  f'<div style="padding:10px 16px;background:#f9fafb;border-bottom:1px solid #e5e7eb;'
                  f'display:flex;justify-content:space-between;align-items:center;">'
@@ -16405,8 +16428,8 @@ def _render_word_scramble(b: dict) -> str:
             f'{_esc(scrambled)}</div>'
             f'{"<div style=font-size:0.82rem;color:var(--muted,#5f6368);margin-bottom:10px;>Hint: "+_esc(hint)+"</div>" if hint else ""}'
             f'<form onsubmit="event.preventDefault();var a=this.querySelector(\'input\').value.trim().toUpperCase();'
-            f'this.innerHTML=a===\'{_esc(word.upper())}\'' \
-            f'?\'<span style=color:#10b981;font-weight:700;>✅ Correct! The word is '+_esc(word)+'</span>\''
+            f'this.innerHTML=a===\'{_esc(_js_str(word.upper()))}\'' \
+            f'?\'<span style=color:#10b981;font-weight:700;>✅ Correct! The word is '+_esc(_js_str(_esc(word)))+'</span>\''
             f':\'<span style=color:#ef4444;font-weight:700;>❌ Try again: \'+a+\'</span>\'">'
             f'<input type="text" placeholder="Your answer" style="border:1.5px solid #e5e7eb;border-radius:6px;'
             f'padding:7px 12px;font-size:0.9rem;font-weight:600;letter-spacing:0.08em;margin-right:8px;outline:none;">'
@@ -16636,7 +16659,7 @@ _RENDERERS['contributor_list'] = _render_contributor_list
 def _render_customer_logo_grid(b: dict) -> str:
     logos = b.get('logos', [])
     title = b.get('title', '')
-    cols = b.get('columns', 4)
+    cols = _safe_num(b.get('columns'), 4)
     items = ''
     for logo in logos:
         if isinstance(logo, dict):
@@ -16831,7 +16854,7 @@ def _render_image_hotspots(b: dict) -> str:
         sid = f'{uid}_s{_cv_esc(i)}'
         k = _esc(str(hs.get('id') or label or hs.get('content') or hs.get('description') or ''))
         strong = ('<strong data-cb="label" data-key="' + k + '">' + _esc(label) + '</strong><br>') if label else ''
-        spots += (f'<div data-cb="node" data-key="{k}" style="position:absolute;left:{_cv_esc(x)}%;top:{_cv_esc(y)}%;transform:translate(-50%,-50%);z-index:2;">'
+        spots += (f'<div data-cb="node" data-key="{k}" style="position:absolute;left:{_safe_num(x, 50)}%;top:{_safe_num(y, 50)}%;transform:translate(-50%,-50%);z-index:2;">'
                   f'<button onclick="var el=document.getElementById(\'{sid}\');el.style.display=el.style.display===\'block\'?\'none\':\'block\'" '
                   f'style="width:24px;height:24px;border-radius:50%;background:#4f46e5;color:#fff;border:2px solid #fff;'
                   f'cursor:pointer;font-size:0.75rem;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.3);">{i+1}</button>'
@@ -17214,7 +17237,7 @@ _RENDERERS['social_proof_banner'] = _render_social_proof_banner
 
 def _render_animated_counter(b: dict) -> str:
     uid = _wa_uid(b)
-    target = b.get('target') or b.get('value', 0)
+    target = _safe_num(b.get('target') or b.get('value', 0), 0)
     prefix = b.get('prefix', '')
     suffix = b.get('suffix', '')
     label = b.get('label', '')
@@ -17223,7 +17246,7 @@ def _render_animated_counter(b: dict) -> str:
             f'<div id="{uid}" style="font-size:2.5rem;font-weight:900;color:#111827;">{_cv_esc(prefix)}0{_cv_esc(suffix)}</div>'
             f'{"<div style=font-size:0.84rem;color:var(--muted,#5f6368);margin-top:4px;>"+_esc(label)+"</div>" if label else ""}'
             f'<script>(function(){{var el=document.getElementById("{uid}"),start=0,target={_cv_esc(target)},dur={_cv_esc(duration)},step=target/dur*16;'
-            f'var iv=setInterval(function(){{start=Math.min(start+step,target);el.textContent="{_esc(prefix)}"+Math.round(start)+"{_esc(suffix)}";if(start>=target)clearInterval(iv);}},16);}})();</script>'
+            f'var iv=setInterval(function(){{start=Math.min(start+step,target);el.textContent="{_js_str(prefix)}"+Math.round(start)+"{_js_str(suffix)}";if(start>=target)clearInterval(iv);}},16);}})();</script>'
             f'</div>')
 
 _RENDERERS['animated_counter'] = _render_animated_counter
@@ -17375,7 +17398,7 @@ _RENDERERS['calendar_event'] = _render_calendar_event
 
 def _render_card_grid(b: dict) -> str:
     cards = b.get('cards', [])
-    cols = b.get('columns', 3)
+    cols = _safe_num(b.get('columns'), 3)
     gap = b.get('gap', '16px')
     items = ''
     for card in cards:
@@ -17590,7 +17613,7 @@ def _render_countdown(b: dict) -> str:
             f'<div style="font-size:0.82rem;color:var(--muted,#5f6368);margin-bottom:10px;">{_esc(label)}</div>'
             f'<div id="{uid}" style="font-size:2rem;font-weight:900;color:#111827;letter-spacing:0.05em;">'
             f'00:00:00:00</div>'
-            f'<script>(function(){{var t=new Date("{_esc(target)}").getTime();'
+            f'<script>(function(){{var t=new Date("{_js_str(target)}").getTime();'
             f'var el=document.getElementById("{uid}");'
             f'var iv=setInterval(function(){{var now=Date.now(),d=t-now;'
             f'if(d<=0){{el.textContent="00:00:00:00";clearInterval(iv);return;}}'
@@ -17608,7 +17631,7 @@ def _render_dark_mode_toggle(b: dict) -> str:
     dark_label = b.get('dark_label', '🌙')
     return (f'<button id="{uid}" onclick="(function(el){{var d=document.documentElement;'
             f'd.classList.toggle(\'dark\');'
-            f'el.textContent=d.classList.contains(\'dark\')?"{_esc(light_label)}":"{_esc(dark_label)}";}})('
+            f'el.textContent=d.classList.contains(\'dark\')?\'{_esc(_js_str(light_label))}\':\'{_esc(_js_str(dark_label))}\';}})('
             f'document.getElementById(\'{uid}\'))" '
             f'style="background:#f3f4f6;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:100px;padding:6px 14px;'
             f'cursor:pointer;font-size:1rem;font-family:inherit;">{_esc(dark_label)}</button>')
@@ -17646,7 +17669,7 @@ def _render_emoji_reaction(b: dict) -> str:
         eid = f'{uid}_{_wa_uid(b)}'
         buttons += (f'<button id="{eid}" onclick="(function(el,e){{var c=parseInt(el.dataset.count||0)+1;'
                     f'el.dataset.count=c;el.querySelector(\'.cnt\').textContent=c;el.style.background=\'#ede9fe\';}})('
-                    f'document.getElementById(\'{eid}\'),\'{_cv_esc(emoji)}\')" '
+                    f'document.getElementById(\'{eid}\'),\'{_cv_esc(_js_str(emoji))}\')" '
                     f'data-count="{_cv_esc(cnt)}" '
                     f'style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;'
                     f'border:1.5px solid #e5e7eb;border-radius:100px;background:#fafafa;background:var(--a2ui-surface-muted,#fafafa);cursor:pointer;'
@@ -17764,7 +17787,7 @@ _RENDERERS['icon'] = _render_icon
 
 def _render_icon_grid(b: dict) -> str:
     icons = b.get('icons', [])
-    cols = b.get('columns', 4)
+    cols = _safe_num(b.get('columns'), 4)
     items = ''
     for icon in icons:
         if isinstance(icon, str):
@@ -18141,7 +18164,7 @@ _RENDERERS['social_links'] = _render_social_links
 
 def _render_stats_grid(b: dict) -> str:
     stats = b.get('stats', [])
-    cols = b.get('columns', 4)
+    cols = _safe_num(b.get('columns'), 4)
     items = ''
     for s in stats:
         value = s.get('value', '') if isinstance(s, dict) else str(s)
@@ -18165,7 +18188,7 @@ _RENDERERS['stats_grid'] = _render_stats_grid
 def _render_sticky_note(b: dict) -> str:
     text = b.get('text', '')
     color = b.get('color', '#fef08a')
-    rotate = b.get('rotate', -1)
+    rotate = _safe_num(b.get('rotate'), -1)
     return (f'<div style="display:inline-block;background:{_esc(color)};padding:14px 16px;'
             f'border-radius:2px;transform:rotate({_cv_esc(rotate)}deg);'
             f'box-shadow:2px 3px 8px rgba(0,0,0,0.12);font-size:0.88rem;'
@@ -18262,7 +18285,7 @@ _RENDERERS['tabs'] = _render_tabs
 
 def _render_team_grid(b: dict) -> str:
     members = b.get('members', [])
-    cols = b.get('columns', 3)
+    cols = _safe_num(b.get('columns'), 3)
     title = b.get('title', '')
     cards = ''
     for m in members:
@@ -18360,7 +18383,7 @@ def _render_waitlist_form(b: dict) -> str:
     return (f'<div style="border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:20px;margin:1.5rem 0;text-align:center;">'
             f'<div style="font-weight:700;font-size:1rem;margin-bottom:12px;">{_esc(title)}</div>'
             f'<form id="{uid}" onsubmit="event.preventDefault();document.getElementById(\'{uid}\').innerHTML='
-            f"'<div style=color:#10b981;font-weight:700;padding:12px;>'+\"{_esc(success)}\"+'</div>'" \
+            f"'<div style=color:#10b981;font-weight:700;padding:12px;>'+'{_esc(_js_str(_esc(success)))}'+'</div>'" \
             f'" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">'
             f'<input type="email" required placeholder="{_esc(placeholder)}" '
             f'style="border:1.5px solid #e5e7eb;border-radius:6px;padding:8px 14px;font-size:0.88rem;'
@@ -18545,8 +18568,8 @@ _RENDERERS['toc'] = _render_toc
 def _render_number_input(b: dict) -> str:
     uid = _wa_uid(b)
     label = b.get('label', '')
-    min_v = b.get('min', '')
-    max_v = b.get('max', '')
+    min_v = _safe_num(b.get('min', ''), '')
+    max_v = _safe_num(b.get('max', ''), '')
     val = b.get('value', '')
     step = b.get('step', 1)
     return (f'<div style="margin:1rem 0;">'
@@ -19813,7 +19836,7 @@ def _render_call_mood_board(b: dict) -> str:
             <span style="font-size:0.75rem; font-family:monospace; font-weight:800; color:{_cv_esc(color)};">{_cv_esc(intensity)}%</span>
           </div>
           <div style="width:100%; height:6px; background:rgba(255,255,255,0.05); border-radius:10px; overflow:hidden;">
-            <div style="width:{_cv_esc(intensity)}%; height:100%; background:linear-gradient(90deg, {_cv_esc(color)}88, {_cv_esc(color)}); border-radius:10px; box-shadow:0 0 6px {_cv_esc(color)}66;"></div>
+            <div style="width:{_safe_num(intensity, 50)}%; height:100%; background:linear-gradient(90deg, {_cv_esc(color)}88, {_cv_esc(color)}); border-radius:10px; box-shadow:0 0 6px {_cv_esc(color)}66;"></div>
           </div>
         </div>
         """)
@@ -20824,7 +20847,7 @@ def _render_lesson_nav(b: dict) -> str:
                            f'{_esc(b.get("current_title", ""))}</div>')
     checkbox_html = ''
     if b.get('show_completion'):
-        key = _esc(str(b.get('current_title', '')))
+        key = _esc(_js_json(str(b.get('current_title', '')), ensure_ascii=False)[1:-1])
         checkbox_html = (f'<label style="display:flex;align-items:center;gap:6px;justify-content:center;'
                           f'font-size:0.78rem;color:var(--muted,#5f6368);margin-top:4px;">'
                           f'<input type="checkbox" onchange="try{{localStorage.setItem(\'complete-{key}\',this.checked)}}catch(e){{}}"> '
@@ -25373,7 +25396,7 @@ def _render_floating_orbs(b: dict) -> str:
         dly = f'{i * 1.8:.1f}s'
         anim = ('animation:' + uid + ' ' + dur + ' ease-in-out ' + dly + ' infinite;') if animate else ''
         orb_divs += ('<div style="position:absolute;pointer-events:none;width:' + str(sz) + 'px;height:'
-                     + str(sz) + 'px;left:' + _cv_esc(str(o.get('x', 50))) + '%;top:' + _cv_esc(str(o.get('y', 50)))
+                     + str(sz) + 'px;left:' + _cv_esc(str(_safe_num(o.get('x'), 50))) + '%;top:' + _cv_esc(str(_safe_num(o.get('y'), 50)))
                      + '%;transform:translate(-50%,-50%);background:radial-gradient(circle at 40% 40%,'
                      + col + ' 0%,transparent 68%);filter:blur(' + str(blur) + 'px);opacity:'
                      + str(opacity) + ';' + anim + '"></div>')
@@ -25863,7 +25886,7 @@ def _render_live_clock(b: dict) -> str:
     tz = _esc(b.get('timezone', ''))
     import hashlib
     uid = 'lc' + hashlib.md5((label + tz).encode()).hexdigest()[:5]
-    tz_js = ('"' + tz + '"') if tz else '"UTC"'
+    tz_js = ('"' + _js_str(b.get('timezone', '')) + '"') if tz else '"UTC"'
     return ('<div data-cb="node" data-key="' f'{_ck(b.get("label"), "live_clock")}' '" style="text-align:center;padding:20px;">'
             + ('<div style="font-size:0.78rem;color:var(--muted,#5f6368);margin-bottom:4px;">' + label + '</div>' if label else '')
             + '<div id="' + uid + '" style="font-size:2.5rem;font-weight:700;font-family:ui-monospace,monospace;'
@@ -25893,7 +25916,7 @@ def _render_deadline_ticker(b: dict) -> str:
             '<div style="font-size:0.72rem;color:var(--muted,#5f6368);margin-top:4px;">' + target + '</div>'
             '</div>'
             '<script>(function(){'
-            "var target=new Date('" + target + "');"
+            "var target=new Date('" + _js_json(str(b.get('target_date', '')))[1:-1] + "');"
             'function tick(){'
             'var diff=target-Date.now();'
             'if(diff<=0){document.getElementById("' + uid + '").textContent="Done!";return;}'
@@ -31374,6 +31397,24 @@ def _safe_css(v, dflt):
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return str(v)
     return v if isinstance(v, str) and v.strip(' \t\n\r\f\v') and _gd_css(v) else dflt
+
+
+def _safe_num(v, dflt):
+    """A number, or a string that is one, unchanged; anything else gives dflt. For figures written into a style, a tag name or a script.
+    Twin of atom.gs _safeNum."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return v
+    return v if isinstance(v, str) and re.fullmatch(r'[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?', v) else dflt
+
+
+def _css_str(v):
+    """Text between quotes in a style sheet: a backslash or a line break cannot end the string."""
+    return re.sub(r'[\n\r\f]', ' ', _cv_esc(v).replace('\\', '\\5c '))
+
+
+def _js_str(v):
+    """Text between quotes in a script the atom writes (for a handler, _esc round it as well)."""
+    return _js_json('' if v is None else str(v), ensure_ascii=False)[1:-1]
 
 
 def _safe_ident(v, dflt=''):
@@ -43334,6 +43375,11 @@ def _gx_esc(v):
     return '' if (v is None or v is _IF_UNDEF) else _cv_esc(_if_str(v))
 
 
+def _gx_esc_js(v):
+    """Twin of atom.gs _escJs."""
+    return re.sub('[\\n\\r\\u2028\\u2029]', ' ', _gx_esc(v).replace('\\', '\\\\'))
+
+
 def _gx_has(v):
     """v != null"""
     return v is not None and v is not _IF_UNDEF
@@ -43367,7 +43413,7 @@ def _render_headline_list(b: dict) -> str:
         title_el = ('<a href="' + _gx_safe_url(url) + '" target="_top" style="color:var(--text,#f9fafb);text-decoration:none">' + _gx_esc(_gx_get(item, 'title')) + '</a>') if _if_truthy(url) else _gx_esc(_gx_or(_gx_get(item, 'title'), ''))
         item_key = _gx_esc(_gx_get(item, 'title') or '')
         rows += ('<div data-cb="item" data-key="' + item_key + '" style="display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid var(--border,rgba(255,255,255,0.08))">'
-                 '<span style="flex:0 0 28px;height:28px;border-radius:50%;background:' + _if_str(accent) + ';color:#fff;font-size:0.78rem;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:2px">' + _if_str(rank) + '</span>'
+                 '<span style="flex:0 0 28px;height:28px;border-radius:50%;background:' + _if_str(accent) + ';color:#fff;font-size:0.78rem;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:2px">' + _gx_esc(rank) + '</span>'
                  '<div style="flex:1;min-width:0">'
                  '<p data-cb="label" data-key="' + item_key + '" style="margin:0;font-size:1rem;font-weight:700;line-height:1.45;color:var(--text,#f9fafb)">' + title_el + '</p>'
                  + (('<p style="margin:5px 0 0;font-size:0.75rem;color:var(--muted,#9ca3af)">' + tag_html + meta + '</p>') if (tag_html or meta) else '')
@@ -43474,7 +43520,7 @@ def _render_jump_nav(b: dict) -> str:
     for link in links:
         label, target = _gx_or(_gx_get(link, 'label'), ''), _gx_or(_gx_get(link, 'target'), '')
         lk = _gx_esc(_gx_or(_gx_get(link, 'id'), _gx_or(_gx_get(link, 'target'), label)))
-        html += ("<button data-cb=\"tile\" data-key=\"" + lk + "\" onclick=\"(function(){var el=document.getElementById('a2ui-" + _gx_esc(target) + "');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});})()\""
+        html += ("<button data-cb=\"tile\" data-key=\"" + lk + "\" onclick=\"(function(){var el=document.getElementById('a2ui-" + _gx_esc(_js_json(_if_str(target), ensure_ascii=False)[1:-1]) + "');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});})()\""
                  ' style="background:#f1f5f9;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:6px;border-radius:var(--a2ui-radius-sm,6px);padding:6px 14px;font-size:0.8rem;font-weight:600;color:#475569;cursor:pointer;white-space:nowrap;transition:background 0.15s;"'
                  " onmouseover=\"this.style.background='#e2e8f0'\" onmouseout=\"this.style.background='#f1f5f9'\">" + _gx_esc(label) + '</button>')
     return html + '</div>'
@@ -43852,7 +43898,7 @@ def _render_theme_toggle(b: dict) -> str:
             + ('rgba(255,255,255,0.12)' if start_dark else 'rgba(0,0,0,0.12)') + ';background:' + ('rgba(15,23,42,0.88)' if start_dark else 'rgba(255,255,255,0.88)') + ';' + ('color:#e2e8f0;' if start_dark else '')
             + 'backdrop-filter:blur(8px);cursor:pointer;font-size:0.88rem;box-shadow:0 2px 8px rgba(0,0,0,' + ('0.4' if start_dark else '0.1') + ');transition:all 0.2s;">'
             + _gx_esc(label_light if start_dark else label_dark) + '</button><script>(function(){'
-            'var btn=document.getElementById("' + uid + '");var darkBg="' + _if_str(dark_bg) + '";var ld="' + _gx_esc(label_dark) + '",ll="' + _gx_esc(label_light) + '";var dark=' + ('true' if _if_g(b, 'initial') == 'dark' else 'false') + ';'
+            'var btn=document.getElementById("' + uid + '");var darkBg="' + _if_str(dark_bg) + '";var ld="' + _gx_esc_js(label_dark) + '",ll="' + _gx_esc_js(label_light) + '";var dark=' + ('true' if _if_g(b, 'initial') == 'dark' else 'false') + ';'
             'btn.addEventListener("click",function(){dark=!dark;document.body.classList.toggle("asw-dark-theme",dark);if(darkBg)document.body.style.background=dark?darkBg:"";btn.textContent=dark?ll:ld;'
             'btn.style.background=dark?"rgba(15,23,42,0.88)":"rgba(255,255,255,0.88)";btn.style.borderColor=dark?"rgba(255,255,255,0.12)":"rgba(0,0,0,0.12)";btn.style.color=dark?"#e2e8f0":"";'
             'btn.style.boxShadow=dark?"0 2px 8px rgba(0,0,0,0.4)":"0 2px 8px rgba(0,0,0,0.1)";' + persist + '});})();</script>')
@@ -44292,8 +44338,8 @@ _HUB_NAV_JS_3 = _jl(r'''},sl:function(si,sli){var ps=iPill();var op=g("P"+si+"_"
 
 def _render_hub(b: dict) -> str:
     subjects = _gx_or(_if_g(b, 'subjects'), [])
-    bg = _gx_or(_if_g(b, 'background'), '#0f172a')
-    nav = _gx_or(_if_g(b, 'nav_background'), bg)
+    bg = _gx_or(_safe_css(_if_g(b, 'background'), ''), '#0f172a')
+    nav = _gx_or(_safe_css(_if_g(b, 'nav_background'), ''), bg)
     uid = 'hub' + _gx_uid(b, 8)
     if not _if_truthy(_gx_len(subjects)):
         return ''
@@ -44309,7 +44355,7 @@ def _render_hub(b: dict) -> str:
     for si, subj in enumerate(subjects):
         slides_v = _gx_or(_gx_get(subj, 'slides'), [])
         slides = _gx_seq(slides_v)
-        accent = _gx_or(_gx_get(subj, 'color'), '#4f46e5')
+        accent = _gx_or(_safe_css(_gx_get(subj, 'color'), ''), '#4f46e5')
         colors_js += (',' if si else '') + '"' + _if_str(accent) + '"'
         counts_js += (',' if si else '') + _if_str(_gx_len(slides_v))
         content_html += '<div id="' + uid + 'S' + str(si) + '" style="display:' + ('block' if si == 0 else 'none') + ';">'
@@ -44328,7 +44374,7 @@ def _render_hub(b: dict) -> str:
         bottom_nav += '</div>'
     tabs_html = '<div style="display:flex;gap:5px;overflow-x:auto;padding:10px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;">'
     for si2, sj in enumerate(subjects):
-        ac2 = _gx_or(_gx_get(sj, 'color'), '#4f46e5')
+        ac2 = _gx_or(_safe_css(_gx_get(sj, 'color'), ''), '#4f46e5')
         first = si2 == 0
         tabs_html += ('<button id="' + uid + 'T' + str(si2) + '" onclick="window[\'' + uid + '\'].subj(' + str(si2) + ')" style="flex-shrink:0;padding:7px 14px;border-radius:10px;border:1.5px solid;cursor:pointer;font-size:0.78rem;font-weight:800;white-space:nowrap;letter-spacing:0.02em;transition:all 0.18s;'
                       'background:' + (_if_str(ac2) if first else 'transparent') + ';color:' + ('#fff' if first else 'rgba(0,0,0,0.55)') + ';border-color:' + (_if_str(ac2) if first else 'rgba(0,0,0,0.15)') + ';">' + _gx_esc(_gx_or(_gx_get(sj, 'label'), 'Subject ' + str(si2 + 1))) + '</button>')
@@ -44351,8 +44397,8 @@ _RAIL_JS_3 = _HUB_NAV_JS_3
 
 def _render_hub_rail(b: dict) -> str:
     subjects = _gx_or(_if_g(b, 'subjects'), [])
-    bg = _gx_or(_if_g(b, 'background'), '#0f172a')
-    nav = _gx_or(_if_g(b, 'nav_background'), bg)
+    bg = _gx_or(_safe_css(_if_g(b, 'background'), ''), '#0f172a')
+    nav = _gx_or(_safe_css(_if_g(b, 'nav_background'), ''), bg)
     uid = 'hrail' + _gx_uid(b, 8)
     if not _if_truthy(_gx_len(subjects)):
         return ''
@@ -44367,7 +44413,7 @@ def _render_hub_rail(b: dict) -> str:
     for si, subj in enumerate(subjects):
         slides_v = _gx_or(_gx_get(subj, 'slides'), [])
         slides = _gx_seq(slides_v)
-        accent = _gx_or(_gx_get(subj, 'color'), '#4f46e5')
+        accent = _gx_or(_safe_css(_gx_get(subj, 'color'), ''), '#4f46e5')
         active_subj = si == 0
         colors_js += (',' if si else '') + '"' + _if_str(accent) + '"'
         counts_js += (',' if si else '') + _if_str(_gx_len(slides_v))
@@ -44550,7 +44596,7 @@ def _photo_grid_items(images):
 
 def _render_photo_grid(b: dict) -> str:
     images = _gx_or(_gx_or(_if_g(b, 'images'), _if_g(b, 'rows')), [])
-    cols = _gx_or(_if_g(b, 'cols'), 3)
+    cols = _gx_or(_safe_num(_if_g(b, 'cols'), 0), 3)
     gid = 'pg' + _gx_uid(b, 6)
     css = ('<style>.' + gid + '{display:grid;grid-template-columns:repeat(' + _if_str(cols) + ',1fr);gap:12px;margin:12px 0;}@media(max-width:600px){.' + gid + '{grid-template-columns:repeat(2,1fr);}}'
            '.' + gid + ' figure{position:relative;margin:0;overflow:hidden;border-radius:8px;cursor:pointer;aspect-ratio:4/5;background:#f1f3f4;border:2px solid transparent;transition:border-color 0.15s;}'
