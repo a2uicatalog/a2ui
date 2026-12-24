@@ -2752,7 +2752,7 @@ blocks:
       note: Can display static stars using Unicode characters or images, but no interactive
         rating functionality.
   fields:
-    rating: integer The current rating value (e.g., 3 for 3 stars).
+    rating: number The current rating value (e.g., 3 for 3 stars; a fraction fills that fraction of a star, unless interactive).
     max_rating: integer The maximum possible rating (e.g., 5 for 5 stars).
     is_interactive: boolean Indicates if the stars are clickable for user input.
     label: string. Optional text label displayed above the rating stars.
@@ -3559,7 +3559,7 @@ blocks:
     author_name: string
     author_title: string
     author_avatar_url: string
-    rating: integer
+    rating: number (optional, 0 to 5; a fraction fills that fraction of a star; absent draws no stars)
 - type: star_rating_display
   description: "Renders a visual representation of a star rating, optionally with a total review count."
   compact_description: "read-only star rating with score and count"
@@ -3587,7 +3587,7 @@ blocks:
       note: Renders as text (e.g., '4.5 stars') or a static image; interactive or
         dynamic star rendering is not supported.
   fields:
-    rating: number
+    rating: number (a fraction fills that fraction of a star)
     max_rating: integer
     review_count: integer
 - type: avatar_group
@@ -3812,7 +3812,7 @@ blocks:
   fields:
     review_text: string
     author_name: string
-    rating: number
+    rating: number (optional; a fraction fills that fraction of a star; absent draws no stars)
     max_rating: integer
     product_name: string
 - type: social_feed_embed

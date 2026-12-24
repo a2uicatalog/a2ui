@@ -1718,7 +1718,8 @@ def _render_rating_stars(b: dict) -> str:
             stars += ('<button type="button" data-n="' + str(i) + '" aria-label="Rate ' + str(i) + ' of ' + str(mx) + '" aria-pressed="'
                       + ('true' if i <= full else 'false') + '" onclick="' + _C136_STAR_JS + '" style="background:none;border:0;padding:0;margin:0;font:inherit;cursor:pointer;color:' + col + ';">&#9733;</button>')
         else:
-            stars += '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>'
+            stars += (_part_star(rating - full, '#facc15', '#d1d5db', '') if i == full + 1 and rating > full
+                      else '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>')
     num = '<span style="font-size:0.85rem;color:#374151;margin-left:6px;">' + _c136_fmt(rating) + '</span>'
     wrap = ('<div role="group" aria-label="Rate' + (': ' + _cv_esc(label) if label else '') + '">' if inter else
             '<div role="img" aria-label="Rating: ' + _c136_fmt(rating) + ' of ' + str(mx) + '">')
@@ -2830,6 +2831,12 @@ def _render_css_slide_panel(b: dict) -> str:
             f'border-left:3px solid #374151;font-size:0.85rem;">{content}</div>'
             f'</div>')
 
+def _part_star(frac, on, off, size):
+    """A star filled to its own fraction. Twin of _partStar in atom.gs."""
+    return ('<span aria-hidden="true" style="position:relative;display:inline-block;color:' + off + ';' + size + '">★<span style="position:absolute;left:0;top:0;overflow:hidden;width:'
+            + str(int(frac * 100 + 0.5)) + '%;color:' + on + ';">★</span></span>')
+
+
 def _render_testimonial_card(b: dict) -> str:
     """Customer testimonial with quote, star rating, avatar, author, and title."""
     import html as _h
@@ -2837,12 +2844,13 @@ def _render_testimonial_card(b: dict) -> str:
     author_name  = b.get("author_name", b.get("author", ""))
     author_title = b.get("author_title", b.get("company", b.get("role", "")))
     avatar_url   = b.get("author_avatar_url", b.get("avatar", ""))
-    rating       = int(b.get("rating", 0))
+    rating       = min(5.0, max(0.0, float(_num_loose(b.get("rating")) or 0)))
 
     stars_html = (
         '<div style="margin-bottom:12px;">'
-        + "".join('<span style="color:#facc15;font-size:1rem;">★</span>' for _ in range(rating))
-        + "".join('<span style="color:#d1d5db;font-size:1rem;">★</span>' for _ in range(5 - rating))
+        + "".join('<span style="color:#facc15;font-size:1rem;">★</span>' if i <= rating
+                  else _part_star(rating - i + 1, '#facc15', '#d1d5db', 'font-size:1rem;') if i - 1 < rating
+                  else '<span style="color:#d1d5db;font-size:1rem;">★</span>' for i in range(1, 6))
         + '</div>'
     ) if rating else ""
 
@@ -12688,11 +12696,14 @@ def _render_metric_delta(b: dict) -> str:
     return f'<div data-cb="node" data-key="{_ck(b.get("label"), "metric_delta")}"' + res[4:]
 
 def _render_review_callout(b: dict) -> str:
-    rating, max_r = round(b.get("rating",5)), b.get("max_rating",5)
-    stars = "".join(f'<span style="color:{"#fbbf24" if i<=rating else "#e5e7eb"};">★</span>' for i in range(1,max_r+1))
+    given, max_r = _num_loose(b.get("rating")), b.get("max_rating",5)
+    rating = max(0.0, float(given or 0))
+    stars = "" if given is None else "".join(_part_star(rating - i + 1, '#fbbf24', '#e5e7eb', '') if i - 1 < rating < i
+                                             else f'<span style="color:{"#fbbf24" if i<=rating else "#e5e7eb"};">★</span>' for i in range(1,max_r+1))
+    stars_row = f'<div style="margin-bottom:10px;">{stars}</div>' if stars else ""
     product = f'<div style="font-size:.75rem;font-weight:600;color:var(--muted,#5f6368);text-transform:uppercase;margin-bottom:8px;">{_cv_esc(b.get("product_name",""))}</div>' if b.get("product_name") else ""
     author  = f'<div style="margin-top:10px;font-size:.8rem;font-weight:600;color:var(--muted,#5f6368);">— {_cv_esc(b.get("author_name",""))}</div>' if b.get("author_name") else ""
-    return f'<div data-cb="node" data-key="{_ck(b.get("author_name"), "review_callout")}" style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:20px;border:1px solid #e5e7eb;border-radius:10px;">{product}<div style="margin-bottom:10px;">{stars}</div><blockquote style="margin:0;font-size:.9rem;line-height:1.6;font-style:italic;">"{_cv_esc(b.get("review_text",""))}"</blockquote>{author}</div>'
+    return f'<div data-cb="node" data-key="{_ck(b.get("author_name"), "review_callout")}" style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:20px;border:1px solid #e5e7eb;border-radius:10px;">{product}{stars_row}<blockquote style="margin:0;font-size:.9rem;line-height:1.6;font-style:italic;">"{_cv_esc(b.get("review_text",""))}"</blockquote>{author}</div>'
 
 def _svg_sparkline(b: dict) -> str:
     data = b.get("data", [])
@@ -15901,12 +15912,12 @@ def _render_star_rating_display(b: dict) -> str:
     rating = max(0.0, min(float(max_rating), rating))
 
     full = int(_gm.floor(rating))
-    half = 1 if (rating - full) >= 0.5 else 0
+    half = 1 if rating > full else 0
     empty = max_rating - full - half
 
     stars = (
         '<span style="color:#facc15;font-size:1.2rem;">★</span>' * full +
-        ('<span style="color:#facc15;font-size:1.2rem;opacity:0.55;">★</span>' if half else '') +
+        (_part_star(rating - full, '#facc15', '#d1d5db', 'font-size:1.2rem;') if half else '') +
         '<span style="color:#d1d5db;font-size:1.2rem;">★</span>' * empty
     )
 

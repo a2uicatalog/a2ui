@@ -4306,13 +4306,20 @@ return '<div style="margin:1rem 0;display:flex;gap:12px;align-items:flex-start;"
 '<button style="padding:8px 14px;background:#374151;color:#fff;border:none;border-radius:6px;font-size:0.82rem;cursor:pointer;white-space:nowrap;">' + _esc(trigger) + ' →</button>' +
 '<div style="flex:1;padding:12px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);background:#ffffff;background:var(--a2ui-surface,#ffffff);border-left:3px solid #374151;font-size:0.85rem;">' + content + '</div></div>';
 };
+function _partStar(frac, on, off, size) {
+return '<span aria-hidden="true" style="position:relative;display:inline-block;color:' + off + ';' + size + '">★<span style="position:absolute;left:0;top:0;overflow:hidden;width:' + Math.round(frac * 100) + '%;color:' + on + ';">★</span></span>';
+}
 _RENDERERS['testimonial_card'] = function(b) {
 var text = b.text || b.quote || '';
 var authorName = b.author_name || b.author || '';
 var authorTitle = b.author_title || b.company || b.role || '';
 var avatarUrl = b.author_avatar_url || b.avatar || '';
-var rating = parseInt(b.rating || 0);
-var starsHtml = rating ? '<div style="margin-bottom:12px;">' + '★'.repeat(rating).split('').map(function(){ return '<span style="color:#facc15;font-size:1rem;">★</span>'; }).join('') + '★'.repeat(5-rating).split('').map(function(){ return '<span style="color:#d1d5db;font-size:1rem;">★</span>'; }).join('') + '</div>' : '';
+var rating = Math.min(5, Math.max(0, _numLoose(b.rating) || 0));
+var starsHtml = '';
+if (rating) {
+for (var si = 1; si <= 5; si++) starsHtml += si <= rating ? '<span style="color:#facc15;font-size:1rem;">★</span>' : si - 1 < rating ? _partStar(rating - si + 1, '#facc15', '#d1d5db', 'font-size:1rem;') : '<span style="color:#d1d5db;font-size:1rem;">★</span>';
+starsHtml = '<div style="margin-bottom:12px;">' + starsHtml + '</div>';
+}
 var avatarHtml = avatarUrl ? '<img src="' + _esc(avatarUrl) + '" alt="' + _esc(authorName) + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;">' :
 (authorName ? '<div style="width:40px;height:40px;border-radius:50%;background:#e8f0fe;display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:700;color:#1a73e8;flex-shrink:0;">' + _esc(authorName[0]) + '</div>' : '');
 return '<div data-cb="node" data-key="' + _ckey(b.author_name, 'testimonial_card') + '" style="margin:1rem 0;background:#ffffff;background:var(--a2ui-surface,#ffffff);border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:20px 22px;">' +
@@ -4336,14 +4343,14 @@ if (maxRating > 10) maxRating = 10;
 if (rating < 0) rating = 0;
 if (rating > maxRating) rating = maxRating;
 var full = Math.floor(rating);
-var half = (rating - full) >= 0.5 ? 1 : 0;
+var half = rating > full ? 1 : 0;
 var empty = maxRating - full - half;
 var stars = '';
 for (var i = 0; i < full; i++) {
 stars += '<span style="color:#facc15;font-size:1.2rem;">★</span>';
 }
 if (half) {
-stars += '<span style="color:#facc15;font-size:1.2rem;opacity:0.55;">★</span>';
+stars += _partStar(rating - full, '#facc15', '#d1d5db', 'font-size:1.2rem;');
 }
 for (var j = 0; j < empty; j++) {
 stars += '<span style="color:#d1d5db;font-size:1.2rem;">★</span>';
@@ -4725,7 +4732,7 @@ if (inter) {
 stars += '<button type="button" data-n="' + i + '" aria-label="Rate ' + i + ' of ' + mx + '" aria-pressed="' + (i <= full ? 'true' : 'false') +
 '" onclick="' + _C136_STAR_JS + '" style="background:none;border:0;padding:0;margin:0;font:inherit;cursor:pointer;color:' + col + ';">&#9733;</button>';
 } else {
-stars += '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>';
+stars += i === full + 1 && rating > full ? _partStar(rating - full, '#facc15', '#d1d5db', '') : '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>';
 }
 }
 var num = '<span style="font-size:0.85rem;color:#374151;margin-left:6px;">' + _c136Fmt(rating) + '</span>';
@@ -40074,15 +40081,16 @@ titleHtml + '<ul style="list-style:none;padding:0;margin:0;">' + lis + '</ul></d
 }
 };
 _RENDERERS['review_callout'] = function(b) {
-var rating  = Math.round(b.rating || 5);
+var given   = _numLoose(b.rating);
+var rating  = Math.max(0, given || 0);
 var max     = b.max_rating || 5;
 var stars   = '';
-for (var i = 1; i <= max; i++) {
-stars += '<span style="color:' + (i <= rating ? '#fbbf24' : '#e5e7eb') + ';font-size:1rem;">★</span>';
+for (var i = 1; given !== null && i <= max; i++) {
+stars += i > rating && i - 1 < rating ? _partStar(rating - i + 1, '#fbbf24', '#e5e7eb', 'font-size:1rem;') : '<span style="color:' + (i <= rating ? '#fbbf24' : '#e5e7eb') + ';font-size:1rem;">★</span>';
 }
 return '<div data-cb="node" data-key="' + _ckey(b.author_name, 'review_callout') + '" style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:20px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);">'
 + (b.product_name ? '<div style="font-size:0.75rem;font-weight:600;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">' + _esc(b.product_name) + '</div>' : '')
-+ '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;">' + stars + '</div>'
++ (stars ? '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;">' + stars + '</div>' : '')
 + '<blockquote style="margin:0;font-size:0.9rem;line-height:1.6;color:var(--text,#374151);font-style:italic;">"' + _esc(b.review_text || '') + '"</blockquote>'
 + (b.author_name ? '<div style="margin-top:10px;font-size:0.8rem;font-weight:600;color:var(--muted,#6b7280);">— ' + _esc(b.author_name) + '</div>' : '')
 + '</div>';

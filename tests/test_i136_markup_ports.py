@@ -71,7 +71,7 @@ MUST = {
     "difficulty_badge": ["Advanced", "#f59e0b", 'aria-hidden="true"'],
     "search_result_card": ["Redis replicas", "Read replicas guide", 'href="https://example.com/docs/redis"', "https://example.com/docs/redis"],
     "icon_stat_row": ["Uptime", "99.98", "%", "Breaches", "~", "last 90d", "#0f766e", "#b91c1c", "repeat(2,1fr)", "repeat(2,1fr)"],
-    "star_rating_display": ["4.8", "(1,312 reviews)", 'aria-label="Rated 4.8 out of 5 by 1,312 reviews"', "opacity:0.55"],
+    "star_rating_display": ["4.8", "(1,312 reviews)", 'aria-label="Rated 4.8 out of 5 by 1,312 reviews"', "width:80%;color:#facc15"],
     "learning_objectives": ["You will learn", "Provision a VPC", "<strong>ECS</strong>", 'data-key="obj-2"'],
     "gauge_sla": ["Uptime", "99.4%", "HEALTHY", "OPERATIONAL"],
     "workspace_logo_grid": ["Connectors", "Gmail", "Drive", "Nonesuch", "grayscale(1)", "repeat(3,1fr)", 'width="40"'],
@@ -945,3 +945,15 @@ def test_b7_3_cohort_color_scale_and_fraction_free_sizes(core_js):
         assert "rgb(0,0,0)" in html and "rgb(255,255,255)" in html
     for html in (_py_fresh(blocks[1]), gas[1]):
         assert "rgb(168,168,248)" in html or "rgb(168,167,248)" in html or "rgb(168,168,247)" in html
+
+
+def test_stars_show_the_fraction_and_no_rating_draws_no_stars(core_js):
+    blocks = [{"type": "star_rating_display", "rating": 4.3}, {"type": "rating_stars", "rating": 3.5}, {"type": "testimonial_card", "text": "q", "rating": 4.5},
+              {"type": "review_callout", "review_text": "q", "rating": 3.5}, {"type": "review_callout", "review_text": "q"}, {"type": "review_callout", "review_text": "q", "rating": 0},
+              {"type": "testimonial_card", "text": "q", "rating": 7}]
+    for out in ([_py_fresh(b) for b in blocks], _gas_isolated(core_js, blocks)):
+        for h, part in zip(out, ("width:30%;color:#facc15", "width:50%;color:#facc15", "width:50%;color:#facc15", "width:50%;color:#fbbf24")):
+            assert part in h, h
+        assert "★" not in out[4]
+        assert "color:#e5e7eb" in out[5] and "color:#fbbf24" not in out[5] and out[5].count("★") == 5
+        assert out[6].count("color:#facc15") == 5 and "Error rendering" not in out[6]

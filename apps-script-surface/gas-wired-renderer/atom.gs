@@ -3696,13 +3696,22 @@ _RENDERERS['css_slide_panel'] = function(b) {
     '<div style="flex:1;padding:12px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);background:#ffffff;background:var(--a2ui-surface,#ffffff);border-left:3px solid #374151;font-size:0.85rem;">' + content + '</div></div>';
 };
 
+// a star filled to its own fraction: 4.3 stars is never drawn as 4 or as 5
+function _partStar(frac, on, off, size) {
+  return '<span aria-hidden="true" style="position:relative;display:inline-block;color:' + off + ';' + size + '">★<span style="position:absolute;left:0;top:0;overflow:hidden;width:' + Math.round(frac * 100) + '%;color:' + on + ';">★</span></span>';
+}
+
 _RENDERERS['testimonial_card'] = function(b) {
   var text = b.text || b.quote || '';
   var authorName = b.author_name || b.author || '';
   var authorTitle = b.author_title || b.company || b.role || '';
   var avatarUrl = b.author_avatar_url || b.avatar || '';
-  var rating = parseInt(b.rating || 0);
-  var starsHtml = rating ? '<div style="margin-bottom:12px;">' + '★'.repeat(rating).split('').map(function(){ return '<span style="color:#facc15;font-size:1rem;">★</span>'; }).join('') + '★'.repeat(5-rating).split('').map(function(){ return '<span style="color:#d1d5db;font-size:1rem;">★</span>'; }).join('') + '</div>' : '';
+  var rating = Math.min(5, Math.max(0, _numLoose(b.rating) || 0));
+  var starsHtml = '';
+  if (rating) {
+    for (var si = 1; si <= 5; si++) starsHtml += si <= rating ? '<span style="color:#facc15;font-size:1rem;">★</span>' : si - 1 < rating ? _partStar(rating - si + 1, '#facc15', '#d1d5db', 'font-size:1rem;') : '<span style="color:#d1d5db;font-size:1rem;">★</span>';
+    starsHtml = '<div style="margin-bottom:12px;">' + starsHtml + '</div>';
+  }
   var avatarHtml = avatarUrl ? '<img src="' + _esc(avatarUrl) + '" alt="' + _esc(authorName) + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;">' :
     (authorName ? '<div style="width:40px;height:40px;border-radius:50%;background:#e8f0fe;display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:700;color:#1a73e8;flex-shrink:0;">' + _esc(authorName[0]) + '</div>' : '');
   return '<div data-cb="node" data-key="' + _ckey(b.author_name, 'testimonial_card') + '" style="margin:1rem 0;background:#ffffff;background:var(--a2ui-surface,#ffffff);border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:20px 22px;">' +
@@ -3731,7 +3740,7 @@ _RENDERERS['star_rating_display'] = function(b) {
   if (rating > maxRating) rating = maxRating;
 
   var full = Math.floor(rating);
-  var half = (rating - full) >= 0.5 ? 1 : 0;
+  var half = rating > full ? 1 : 0;
   var empty = maxRating - full - half;
 
   var stars = '';
@@ -3739,7 +3748,7 @@ _RENDERERS['star_rating_display'] = function(b) {
     stars += '<span style="color:#facc15;font-size:1.2rem;">★</span>';
   }
   if (half) {
-    stars += '<span style="color:#facc15;font-size:1.2rem;opacity:0.55;">★</span>';
+    stars += _partStar(rating - full, '#facc15', '#d1d5db', 'font-size:1.2rem;');
   }
   for (var j = 0; j < empty; j++) {
     stars += '<span style="color:#d1d5db;font-size:1.2rem;">★</span>';
@@ -4196,7 +4205,7 @@ _RENDERERS['rating_stars'] = function(b) {
       stars += '<button type="button" data-n="' + i + '" aria-label="Rate ' + i + ' of ' + mx + '" aria-pressed="' + (i <= full ? 'true' : 'false') +
         '" onclick="' + _C136_STAR_JS + '" style="background:none;border:0;padding:0;margin:0;font:inherit;cursor:pointer;color:' + col + ';">&#9733;</button>';
     } else {
-      stars += '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>';
+      stars += i === full + 1 && rating > full ? _partStar(rating - full, '#facc15', '#d1d5db', '') : '<span aria-hidden="true" style="color:' + col + ';">&#9733;</span>';
     }
   }
   var num = '<span style="font-size:0.85rem;color:#374151;margin-left:6px;">' + _c136Fmt(rating) + '</span>';

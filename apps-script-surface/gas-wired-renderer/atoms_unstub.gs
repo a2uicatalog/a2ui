@@ -402,15 +402,16 @@ _RENDERERS['capability_checklist'] = function(b) {
 
 // ─── review_callout ───────────────────────────────────────────────────────────
 _RENDERERS['review_callout'] = function(b) {
-  var rating  = Math.round(b.rating || 5);
+  var given   = _numLoose(b.rating);
+  var rating  = Math.max(0, given || 0);
   var max     = b.max_rating || 5;
   var stars   = '';
-  for (var i = 1; i <= max; i++) {
-    stars += '<span style="color:' + (i <= rating ? '#fbbf24' : '#e5e7eb') + ';font-size:1rem;">★</span>';
+  for (var i = 1; given !== null && i <= max; i++) {
+    stars += i > rating && i - 1 < rating ? _partStar(rating - i + 1, '#fbbf24', '#e5e7eb', 'font-size:1rem;') : '<span style="color:' + (i <= rating ? '#fbbf24' : '#e5e7eb') + ';font-size:1rem;">★</span>';
   }
   return '<div data-cb="node" data-key="' + _ckey(b.author_name, 'review_callout') + '" style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:20px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);">'
     + (b.product_name ? '<div style="font-size:0.75rem;font-weight:600;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">' + _esc(b.product_name) + '</div>' : '')
-    + '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;">' + stars + '</div>'
+    + (stars ? '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;">' + stars + '</div>' : '')
     + '<blockquote style="margin:0;font-size:0.9rem;line-height:1.6;color:var(--text,#374151);font-style:italic;">"' + _esc(b.review_text || '') + '"</blockquote>'
     + (b.author_name ? '<div style="margin-top:10px;font-size:0.8rem;font-weight:600;color:var(--muted,#6b7280);">— ' + _esc(b.author_name) + '</div>' : '')
     + '</div>';

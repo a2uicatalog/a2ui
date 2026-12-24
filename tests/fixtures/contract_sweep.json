@@ -9130,8 +9130,8 @@
   "kind": "node",
   "label_kind": "label",
   "key": "rating",
-  "py_sha": "b48dcbb58e2f66c0617477ab5ae802330bcbaa0afa037f25468a170e2d3a0394",
-  "gas_sha": "b48dcbb58e2f66c0617477ab5ae802330bcbaa0afa037f25468a170e2d3a0394",
+  "py_sha": "64e28fb17a013aa017e4adc11960c2e2098bfd94deb38a3b85c6745e9d237c1f",
+  "gas_sha": "64e28fb17a013aa017e4adc11960c2e2098bfd94deb38a3b85c6745e9d237c1f",
   "parity": true
  },
  "social_proof_banner": {
