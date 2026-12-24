@@ -22561,7 +22561,7 @@ continue;
 }
 var it = _c136Obj(rawIt);
 var v = _c136Txt(it.verdict).trim().toLowerCase();
-var style = verdictStyle.hasOwnProperty(v) ? verdictStyle[v] : verdictStyle['no'];
+var style = verdictStyle.hasOwnProperty(v) ? verdictStyle[v] : { mark: '', bg: 'transparent', fg: '#5f6368' }; // no verdict given or known: no mark, never a cross
 var label = _md_inline(_c136Txt(it.label));
 var noteTxt = _c136Txt(it.note);
 var note = noteTxt ? _md_inline(noteTxt) : '';

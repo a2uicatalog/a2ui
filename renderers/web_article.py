@@ -29795,7 +29795,7 @@ def _render_verdict_checklist(b: dict) -> str:
     rows = []
     for it in items:
         v = _c136_txt(it.get('verdict')).strip().lower()
-        mark, bg, fg = verdict_style.get(v, verdict_style['no'])
+        mark, bg, fg = verdict_style.get(v, ('', 'transparent', '#5f6368'))  # no verdict given or known: no mark, never a cross
         label = _md_inline(_c136_txt(it.get('label')))
         note_txt = _c136_txt(it.get('note'))
         note = _md_inline(note_txt) if note_txt else ''

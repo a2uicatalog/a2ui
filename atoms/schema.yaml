@@ -20409,7 +20409,7 @@ blocks:
     title: string (optional). Heading above the list.
     items: 'array (required). Each item {label, verdict, note}. label: string
       (required), the thing being verified. verdict: string (required), one
-      of "yes", "partial", "no". note: string (optional), one-line detail.'
+      of "yes", "partial", "no"; anything else, or none, draws no mark. note: string (optional), one-line detail.'
   source: *id001
 - type: constraint_fix_triad
   stage: preview
