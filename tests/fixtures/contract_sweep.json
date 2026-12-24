@@ -1574,8 +1574,8 @@
   "kind": "bar",
   "label_kind": "label",
   "key": "steps[].label",
-  "py_sha": "a9b1504086f9ebd53a8966ba9173328a145b19842315b9f1607051d7a66617b8",
-  "gas_sha": "ccd1f7847da45ab4269cc659e44eeda1f0c8096da6fb8773950e569890943518",
+  "py_sha": "e56010cb483cb3d2ef8e8ffd5d351a4cb01551b6367d3318c7eee20d8f5541a3",
+  "gas_sha": "aa2cad8198316a992f34b1b6fce199e9572eb3b772330652dd992d02b5de81dd",
   "parity": false
  },
  "counter_group": {

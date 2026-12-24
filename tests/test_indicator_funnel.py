@@ -3,7 +3,7 @@
 conversion_funnel `shape: "area"` (funnelarea): centred stacked bands whose AREA is proportional to the value.
 gauge_sla scale mode (indicator gauge): triggered by `min` or `steps[{from,to,color}]`; adds `threshold` tick and bands.
 Held here: every existing payload renders byte for byte as on the base commit (tests/fixtures/indicator_funnel_base.json, captured
-from base a2649e6 in both twins), area proportionality, hidden table, aria label, no SVG text (so text is never scaled below
+from base a2649e6 in both twins; the conversion_funnel entries re-captured when a bar lost its 140 px minimum), area proportionality, hidden table, aria label, no SVG text (so text is never scaled below
 12px), no colour-only cue, Python/GAS HTML parity, malformed and hostile input, caps with notes, version note, registration.
 The indicator's number and delta modes are NOT new here: stat_card / metric_delta already draw them (coverage row, tenet 2).
 """
@@ -363,3 +363,12 @@ def test_numbers_at_the_limit_print_the_same_in_both_twins(core_js):
     from test_motion_atoms import _norm
     assert [_norm(p) for p in py] == [_norm(g) for g in gas]
     assert "1000000000000000" in py[0] and "e+" not in py[0] and "e+" not in py[1]
+
+
+def test_a_bar_is_as_long_as_its_figure_with_the_words_beside_a_short_one(core_js):
+    b = {"type": "conversion_funnel", "steps": [{"stage": "Visits", "value": 1000}, {"stage": "Half", "value": 500}, {"stage": "Paid", "value": 2}]}
+    for h in (_py(dict(b)), _gas_batch(core_js, [b])[0]):
+        assert "min-width:140px" not in h
+        assert "width:100%" in h and "width:50%" in h
+        assert "grid-template-columns:1fr 0.20% 1fr" in h
+        assert '<span style="grid-column:3;text-align:left;">Paid — 2</span>' in h

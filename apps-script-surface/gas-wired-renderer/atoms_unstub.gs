@@ -1401,10 +1401,21 @@ _RENDERERS['conversion_funnel'] = function(b) {
     var pct = (val / maxVal * 100).toFixed(0);
     var conv = i > 0 ? ((val / parseFloat(steps[i-1].value||1)) * 100).toFixed(0) + '% of prev' : '';
     var sKey = _esc(String(s.stage || s.label || ''));
+    var words = _esc(s.stage || s.label || '') + ' — ' + _esc(s.value !== undefined ? String(s.value) : '');
+    var convHtml = conv ? '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + conv + '</div>' : '';
+    // a bar is as long as its figure: one too short to hold its words has them beside it, never a wider bar
+    var share = val / maxVal * 100;
+    if (share < 30) {
+      return '<div data-cb="bar" data-key="' + sKey + '" style="text-align:center;margin-bottom:4px;">'
+        + '<div style="display:grid;grid-template-columns:1fr ' + _fixedStr(Math.max(0, share), 2) + '% 1fr;column-gap:8px;align-items:center;font-size:0.85rem;font-weight:600;">'
+        + '<div style="grid-column:2;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';padding:8px 0;border-radius:4px;">&#8203;</div>'
+        + '<span style="grid-column:3;text-align:left;">' + words + '</span></div>'
+        + convHtml + '</div>';
+    }
     return '<div data-cb="bar" data-key="' + sKey + '" style="text-align:center;margin-bottom:4px;">'
-      + '<div style="display:inline-block;width:' + pct + '%;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';color:#fff;padding:8px 12px;border-radius:4px;font-size:0.85rem;font-weight:600;min-width:140px;">'
-      + _esc(s.stage || s.label || '') + ' — ' + _esc(s.value !== undefined ? String(s.value) : '') + '</div>'
-      + (conv ? '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + conv + '</div>' : '')
+      + '<div style="display:inline-block;width:' + pct + '%;background:' + accent + ';opacity:' + (1 - i * 0.12) + ';color:#fff;padding:8px 12px;border-radius:4px;font-size:0.85rem;font-weight:600;">'
+      + words + '</div>'
+      + convHtml
       + '</div>';
   }).join('');
   return '<div style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:16px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);">'

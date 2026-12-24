@@ -12752,7 +12752,17 @@ def _render_conversion_funnel(b: dict) -> str:
         opacity = max(0.3, 1 - i*0.12)
         conv = f"{val/float(steps[i-1].get('value',1))*100:.0f}% of prev" if i > 0 else ""
         s_key = _cv_esc(str(s.get("stage") or s.get("label", "")))
-        html += f'<div data-cb="bar" data-key="{s_key}" style="text-align:center;margin-bottom:4px;"><div style="display:inline-block;width:{pct:.0f}%;background:{_cv_esc(accent)};opacity:{opacity:.2f};color:#fff;padding:8px 12px;border-radius:4px;font-size:.85rem;font-weight:600;min-width:140px;">{_cv_esc(s.get("stage") or s.get("label",""))} — {_cv_esc(s.get("value",""))}</div>{"<div style=font-size:.72rem;color:var(--muted,#5f6368);margin-top:2px>"+conv+"</div>" if conv else ""}</div>'
+        # a bar is as long as its figure: one too short to hold its words has them beside it, never a wider bar
+        if pct < 30:
+            words = f'{_cv_esc(s.get("stage") or s.get("label",""))} — {_cv_esc(s.get("value",""))}'
+            conv_html = "<div style=font-size:.72rem;color:var(--muted,#5f6368);margin-top:2px>" + conv + "</div>" if conv else ""
+            html += ('<div data-cb="bar" data-key="' + s_key + '" style="text-align:center;margin-bottom:4px;">'
+                     + '<div style="display:grid;grid-template-columns:1fr ' + _fixed_str(max(0, pct), 2) + '% 1fr;column-gap:8px;align-items:center;font-size:0.85rem;font-weight:600;">'
+                     + '<div style="grid-column:2;background:' + _cv_esc(accent) + f';opacity:{opacity:.2f};padding:8px 0;border-radius:4px;">&#8203;</div>'
+                     + '<span style="grid-column:3;text-align:left;">' + words + '</span></div>'
+                     + conv_html + '</div>')
+            continue
+        html += f'<div data-cb="bar" data-key="{s_key}" style="text-align:center;margin-bottom:4px;"><div style="display:inline-block;width:{pct:.0f}%;background:{_cv_esc(accent)};opacity:{opacity:.2f};color:#fff;padding:8px 12px;border-radius:4px;font-size:.85rem;font-weight:600;">{_cv_esc(s.get("stage") or s.get("label",""))} — {_cv_esc(s.get("value",""))}</div>{"<div style=font-size:.72rem;color:var(--muted,#5f6368);margin-top:2px>"+conv+"</div>" if conv else ""}</div>'
     return f'<div style="margin:var(--a2ui-block-gap,1.25rem) 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px;">{title}{html}</div>'
 
 # ─── stacked_area `offset` and `layout` (2026-10-21): the default layout is a real SVG area chart (D22); `layout: "bars"` keeps the CSS bar list below; `offset` (I49) "expand" | "silhouette" | "wiggle" reshapes the chart ───
