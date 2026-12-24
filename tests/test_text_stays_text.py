@@ -238,28 +238,44 @@ def test_the_judge_sees_every_way_out(tmp_path):
     assert judged(tmp_path, "judge", f)["faults"] == []
 
 
-def test_apps_script_renderer(core_js, tmp_path):
-    got = judged(tmp_path, "gas", core_js / "core.js", core_js / "examples.json", "", core_js / "sources.js")
+PARTS = 5      # each well under a minute
+
+
+@pytest.mark.parametrize("part", range(PARTS))
+def test_apps_script_renderer(core_js, tmp_path, part):
+    got = judged(tmp_path, "gas", core_js / "core.js", core_js / "examples.json", f"{part}/{PARTS}")
     assert not got["faults"], told(got["faults"])
-    assert got["served"] > 5      # atoms that draw what a mailbox, a calendar or a document gave them
     without = sorted(a for a, n in got["places"].items() if not n)
-    assert set(without) <= READS_NOTHING, f"no property found to try: {without}"
-    assert got["atoms"] > 700
-    assert set(examples()) - set(got["places"]) <= NOT_ON_APPS_SCRIPT, "atoms of the schema that were not drawn"
+    assert set(without) <= READS_NOTHING | READS_WITH_SERVICES, f"no property found to try: {without}"
+    assert got["atoms"] > 700 // PARTS
+    DRAWN[part] = set(got["places"])
 
 
+def test_apps_script_services_and_none_left_out(core_js, tmp_path):
+    """Atoms that draw what a mailbox, a calendar or a document gave them; and that the parts above are the whole."""
+    got = judged(tmp_path, "gas", core_js / "core.js", core_js / "examples.json", "divider", core_js / "sources.js")
+    assert not got["faults"], told(got["faults"])
+    assert got["served"] > 5 and all(got["places"].get(a) for a in READS_WITH_SERVICES)
+    if len(DRAWN) == PARTS:      # not when one part is run alone
+        assert set(examples()) - set().union(*DRAWN.values()) <= NOT_ON_APPS_SCRIPT, "atoms of the schema that were not drawn"
+
+
+DRAWN: dict = {}
+READS_WITH_SERVICES = {"gemini_handoff"}      # reads its block only once a service has answered
 NOT_ON_APPS_SCRIPT = {"chat_thread", "form_field", "incident_log", "service_status_board", "stat_pulse", "weather_now", "weather_outlook"}      # drawn elsewhere
 READS_NOTHING = {"Divider", "divider", "iso_fireworks_panel", "skeleton_stage_card"}      # the same drawing whatever the block says
 
 
-def test_python_twin(tmp_path):
+@pytest.mark.parametrize("part", range(3))
+def test_python_twin(tmp_path, part):
     f = tmp_path / "drawn.jsonl"
+    names = set(sorted(PLAIN)[part::3])
     with f.open("w", encoding="utf-8") as out:
-        count = python_drawings(out)
+        count = python_drawings(out, names)
     got = judged(tmp_path, "judge", f)
     assert not got["faults"], told(got["faults"])
-    assert len(count) > 700
-    assert sum(1 for n in count.values() if n > 3) > 600, "the atoms are not being asked what they read"
+    assert set(count) == names and len(PLAIN) > 700
+    assert sum(1 for n in count.values() if n > 3) > 200, "the atoms are not being asked what they read"
 
 
 def test_the_smaller_python_renderers(tmp_path):

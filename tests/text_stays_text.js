@@ -91,7 +91,8 @@ function main(argv) {
     return res;
   }
   const load = (file, more) => { const c = vm.createContext(Object.assign({ console: { log() {}, warn() {}, error() {} }, setTimeout() {}, Buffer }, more)); if (!more) c.window = c; c.global = c; vm.runInContext(fs.readFileSync(file, 'utf8'), c, { filename: file }); return c; };
-  const c = load(argv[1]), examples = JSON.parse(fs.readFileSync(argv[2], 'utf8')); run(c, argv[3] ? argv[3].split(',') : null);
+  const c = load(argv[1]), examples = JSON.parse(fs.readFileSync(argv[2], 'utf8')); const part = /^(\d+)\/(\d+)$/.exec(argv[3] || '');      // "2/4": the third quarter of the atoms
+  run(c, part ? Object.keys(c._RENDERERS).sort().filter((_, i) => i % part[2] === +part[1]) : argv[3] ? argv[3].split(',') : null);
   const same = (f) => String(f).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//')).join('').replace(/\\|\/\*.*?\*\//g, '').replace(/\s+/g, '');      // the bundle drops indents and comments
   if (argv[4]) {      // the source files as Apps Script runs them: the atoms the bundle draws in another way, and what comes back from a service
     const d = load(argv[4], services()), was = c.__plain, now = d._RENDERERS;
