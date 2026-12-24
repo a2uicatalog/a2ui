@@ -459,12 +459,12 @@ function _a11yFix(h, b) {
   // Work on real tags only. A payload can put '<svg' or ' onclick=' inside a quoted attribute value (a title, say), where it is data; matching it with a
   // plain regex and writing attributes there would close the value early and let the rest become markup. So: script/style blocks are set aside, the rest is
   // split into tags and text with a quote-aware tag pattern, and every test below looks at attribute NAMES only (quoted values blanked out).
-  h = h.replace(/[\u0001\u0002]/g, '');
+  h = h.replace(/\u0002/g, '');      // the end mark of a set-aside block, below: text cannot hold one
   var keep = [], hit = false, rm = '';
   var s = h.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, function(m) { keep.push(m); return '\u0001' + (keep.length - 1) + '\u0002'; });
   var T = s.split(/(<\/?[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>)/);
   var nm = null;
-  function name() { return nm === null ? (nm = _esc(_a11yName(b).replace(/[\u0001\u0002]/g, ''))) : nm; }
+  function name() { return nm === null ? (nm = _esc(_a11yName(b).replace(/\u0002/g, ''))) : nm; }
   function bare(at) { return at.replace(/"[^"]*"|'[^']*'/g, '""'); }
   function has(at, re) { return re.test(bare(at)); }
   var CTRL = /^(a|button|input|select|textarea|summary|label|option|details|svg|path|circle|rect|g|line|polygon|text)$/;
