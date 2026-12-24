@@ -33885,26 +33885,17 @@ if (mn < 0 && kind === 'donut') kind = 'bars';   // a share of a whole cannot be
 var body = '', lab = _moStr(b.label, 80) || title || 'Chart';
 if (!n) {
 body = '<div style="padding:1.5em 0;color:var(--mt-mute,#94a3b8);">No figures to show</div>';
-} else if (kind === 'bars' && mn < 0) {
-var zero = _ffNum(-mn / span * 100, 0, 0, 100, 1), under = _ffNum(mx / span * 100, 0, 0, 100, 1);
+} else if (kind === 'bars') {
+var zero = _ffNum(-mn / span * 100, 0, 0, 100, 6), under = _ffNum(mx / span * 100, 0, 0, 100, 6), tall = _ffInt(b.height, 260, 80, 800);
 for (i = 0; i < n; i++) {
-var neg = pts[i].v < 0, hb = _ffNum(Math.abs(pts[i].v) / span * 100, 0, 0, 100, 1), side = neg ? 'top' : 'bottom', from = neg ? under : zero, colr = acc2 && i % 2 ? acc2 : acc;
+var neg = pts[i].v < 0, hb = _ffNum(Math.abs(pts[i].v) / span * 100, 0, 0, 100, 6), side = neg ? 'top' : 'bottom', from = neg ? under : zero, colr = acc2 && i % 2 ? acc2 : acc;
 body += '<div style="--u:clamp(0,calc(var(--p,1)*' + (n + 1) + ' - ' + i + '),1);flex:1;position:relative;min-width:0;height:100%;">'
 + '<div style="position:absolute;left:15%;width:70%;' + side + ':' + from + '%;height:calc(' + hb + '%*var(--u));background:' + colr + ';border-radius:' + (neg ? '0 0 0.3em 0.3em' : '0.3em 0.3em 0 0') + ';"></div>'
 + '<div style="position:absolute;left:0;right:0;' + side + ':calc(' + from + '% + ' + hb + '%*var(--u));margin-' + side + ':0.3em;text-align:center;line-height:1.2;font-weight:700;opacity:var(--u);">' + _esc(_moFmt(pts[i].v, _moDec(pts[i].v), '', unit)) + '</div>'
-+ '<div style="position:absolute;left:0;right:0;top:100%;margin-top:2em;text-align:center;line-height:1.2;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _esc(pts[i].l) + '</div></div>';
++ '<div style="position:absolute;left:0;right:0;top:100%;margin-top:' + (mn < 0 ? '2em' : '0.5em') + ';text-align:center;line-height:1.2;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _esc(pts[i].l) + '</div></div>';
 }
-body = '<div style="height:' + _ffInt(b.height, 260, 80, 800) + 'px;box-sizing:border-box;padding:1.6em 0 3em;"><div style="position:relative;display:flex;gap:2%;height:100%;">'
+body = '<div style="padding:1.6em 0 ' + (mn < 0 ? '3em' : '1.7em') + ';"><div style="position:relative;display:flex;gap:2%;height:max(calc(' + tall + 'px - 1.8em),' + Math.round(tall * 0.45) + 'px);">'
 + '<div style="position:absolute;left:0;right:0;bottom:' + zero + '%;height:2px;margin-bottom:-1px;background:' + _MO_MIX_LINE + ';"></div>' + body + '</div></div>';
-} else if (kind === 'bars') {
-for (i = 0; i < n; i++) {
-var h = _ffNum(pts[i].v / span * 100, 0, 0, 100, 1), col = acc2 && i % 2 ? acc2 : acc;
-body += '<div style="--u:clamp(0,calc(var(--p,1)*' + (n + 1) + ' - ' + i + '),1);flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;height:100%;">'
-+ '<div style="margin-bottom:0.3em;font-weight:700;opacity:var(--u);">' + _esc(_moFmt(pts[i].v, _moDec(pts[i].v), '', unit)) + '</div>'
-+ '<div style="width:70%;height:calc(' + h + '%*var(--u)*0.8);background:' + col + ';border-radius:0.3em 0.3em 0 0;"></div>'
-+ '<div style="margin-top:0.5em;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _esc(pts[i].l) + '</div></div>';
-}
-body = '<div style="display:flex;align-items:flex-end;gap:2%;height:' + _ffInt(b.height, 260, 80, 800) + 'px;padding-top:1.5em;border-bottom:2px solid ' + _MO_MIX_LINE + ';">' + body + '</div>';
 } else if (kind === 'line') {
 var W = 400, H = 200, base = mn < 0 ? _ffNum(H - 10 + mn / span * (H - 30), 0, 0, H, 1) : '' + H, d = '', area = '', dots = '';
 for (i = 0; i < n; i++) {

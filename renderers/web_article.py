@@ -34394,26 +34394,18 @@ def _render_motion_chart(b: dict) -> str:
     body = ''
     if not n:
         body = '<div style="padding:1.5em 0;color:var(--mt-mute,#94a3b8);">No figures to show</div>'
-    elif kind == 'bars' and mn < 0:
-        zero, under = _ff_num(-mn / span * 100, 0, 0, 100, 1), _ff_num(mx / span * 100, 0, 0, 100, 1)
+    elif kind == 'bars':   # every column is the same plain box and a bar is its share of it: figure and label take no room from the bar
+        zero, under = _ff_num(-mn / span * 100, 0, 0, 100, 6), _ff_num(mx / span * 100, 0, 0, 100, 6)
+        tall = _ff_int(b.get('height'), 260, 80, 800)
         for i, (v, l) in enumerate(pts):
-            neg, hb = v < 0, _ff_num(abs(v) / span * 100, 0, 0, 100, 1)
+            neg, hb = v < 0, _ff_num(abs(v) / span * 100, 0, 0, 100, 6)
             side, start, col = 'top' if neg else 'bottom', under if neg else zero, acc2 if (acc2 and i % 2) else acc
             body += ('<div style="--u:clamp(0,calc(var(--p,1)*' + str(n + 1) + ' - ' + str(i) + '),1);flex:1;position:relative;min-width:0;height:100%;">'
                      + '<div style="position:absolute;left:15%;width:70%;' + side + ':' + start + '%;height:calc(' + hb + '%*var(--u));background:' + col + ';border-radius:' + ('0 0 0.3em 0.3em' if neg else '0.3em 0.3em 0 0') + ';"></div>'
                      + '<div style="position:absolute;left:0;right:0;' + side + ':calc(' + start + '% + ' + hb + '%*var(--u));margin-' + side + ':0.3em;text-align:center;line-height:1.2;font-weight:700;opacity:var(--u);">' + _cv_esc(_mo_fmt(v, _mo_dec(v), '', unit)) + '</div>'
-                     + '<div style="position:absolute;left:0;right:0;top:100%;margin-top:2em;text-align:center;line-height:1.2;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _cv_esc(l) + '</div></div>')
-        body = ('<div style="height:' + str(_ff_int(b.get('height'), 260, 80, 800)) + 'px;box-sizing:border-box;padding:1.6em 0 3em;"><div style="position:relative;display:flex;gap:2%;height:100%;">'
+                     + '<div style="position:absolute;left:0;right:0;top:100%;margin-top:' + ('2em' if mn < 0 else '0.5em') + ';text-align:center;line-height:1.2;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _cv_esc(l) + '</div></div>')
+        body = ('<div style="padding:1.6em 0 ' + ('3em' if mn < 0 else '1.7em') + ';"><div style="position:relative;display:flex;gap:2%;height:max(calc(' + str(tall) + 'px - 1.8em),' + str(math.floor(tall * 0.45 + 0.5)) + 'px);">'
                 + '<div style="position:absolute;left:0;right:0;bottom:' + zero + '%;height:2px;margin-bottom:-1px;background:' + _MO_MIX_LINE + ';"></div>' + body + '</div></div>')
-    elif kind == 'bars':
-        for i, (v, l) in enumerate(pts):
-            h = _ff_num(v / span * 100, 0, 0, 100, 1)
-            col = acc2 if (acc2 and i % 2) else acc
-            body += ('<div style="--u:clamp(0,calc(var(--p,1)*' + str(n + 1) + ' - ' + str(i) + '),1);flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;height:100%;">'
-                     + '<div style="margin-bottom:0.3em;font-weight:700;opacity:var(--u);">' + _cv_esc(_mo_fmt(v, _mo_dec(v), '', unit)) + '</div>'
-                     + '<div style="width:70%;height:calc(' + h + '%*var(--u)*0.8);background:' + col + ';border-radius:0.3em 0.3em 0 0;"></div>'
-                     + '<div style="margin-top:0.5em;font-size:0.8em;color:var(--mt-mute,#94a3b8);white-space:nowrap;">' + _cv_esc(l) + '</div></div>')
-        body = '<div style="display:flex;align-items:flex-end;gap:2%;height:' + str(_ff_int(b.get('height'), 260, 80, 800)) + 'px;padding-top:1.5em;border-bottom:2px solid ' + _MO_MIX_LINE + ';">' + body + '</div>'
     elif kind == 'line':
         W, H, d, dots = 400, 200, '', ''
         base = _ff_num(H - 10 + mn / span * (H - 30), 0, 0, H, 1) if mn < 0 else str(H)
