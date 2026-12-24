@@ -7,7 +7,7 @@ No markdown conversion. No Quill. No stripping surprises.
 """
 
 from typing import List, Dict, Any
-import array as _cn_array, decimal, re, math, base64, urllib.request, urllib.error, json as _json
+import array as _cn_array, decimal, logging, re, math, base64, urllib.request, urllib.error, json as _json
 from datetime import datetime, timezone, timedelta
 import bisect, calendar
 from pathlib import Path
@@ -121,7 +121,11 @@ def render(blocks: List[Dict[str, Any]], theme: str = "light") -> str:
         btype = block.get("component") or block.get("type")
         fn = _RENDERERS.get(btype)
         if fn:
-            parts.append(fn(block))
+            try:
+                parts.append(fn(block))
+            except Exception as err:      # noqa: BLE001 - one part that cannot be drawn must not take the page with it (as renderAtoms in atom.gs)
+                _LOG.warning('%s could not be drawn: %r', btype, err)
+                parts.append(_not_drawn(btype, err))
         else:
             parts.append(f'<!-- unknown block type: {_cv_esc(btype)} -->')
     html = "\n\n".join(parts)
@@ -137,6 +141,15 @@ def render(blocks: List[Dict[str, Any]], theme: str = "light") -> str:
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
+
+_LOG = logging.getLogger(__name__)
+
+
+def _not_drawn(btype, err) -> str:
+    """What stands in for a part that raised: the card renderAtoms in atom.gs shows."""
+    return ('<div class="asw-callout" style="border-left-color:var(--red);"><span class="asw-callout-icon">⚠️</span>'
+            f'<div class="asw-callout-content">Error rendering <strong>{_cv_esc(btype)}</strong>: {_cv_esc(err)}</div></div>')
+
 
 _ABBR_STYLE = (
     'border-bottom:2px dotted #7c3aed;cursor:help;'
@@ -168,6 +181,7 @@ def _md_inline(text: str) -> str:
 
 def _youtube_id(url: str) -> str:
     """Extract YouTube video ID from any youtube.com or youtu.be URL."""
+    url = _text(url)
     m = re.search(r'(?:v=|youtu\.be/)([a-zA-Z0-9_-]{11})', url)
     return m.group(1) if m else url
 
@@ -187,7 +201,7 @@ def _render_intro(b: dict) -> str:
 
 
 def _render_body(b: dict) -> str:
-    paragraphs = b.get("text", "").strip().split("\n\n")
+    paragraphs = _text(b.get("text"), "").strip().split("\n\n")
     return "\n".join(f'<p data-cb="node" data-key="{_ck(b.get("type"), "body")}">{_md_inline(p.strip())}</p>' for p in paragraphs if p.strip())
 
 
@@ -209,7 +223,7 @@ def _render_quote(b: dict) -> str:
 
 def _render_code(b: dict) -> str:
     lang = b.get("language", "")
-    content = b.get("content", "").replace("<", "&lt;").replace(">", "&gt;")
+    content = _text(b.get("content"), "").replace("<", "&lt;").replace(">", "&gt;")
     return f'<pre data-cb="node" data-key="{_ck(b.get("language"), "code")}"><code class="language-{_cv_esc(lang)}">{content}</code></pre>'
 
 
@@ -254,13 +268,16 @@ def _render_youtube(b: dict) -> str:
 
 EMBED_REMOTE_IMAGES = False  # set True to inline remote images as base64 data URIs
 
+def _h_text(v, quote=True) -> str:
+    """html.escape for a payload field: a number is written out, anything else that is not text is left out."""
+    return _wa_h.escape(_text(v), quote)
+
+
 def _img_src(url: str) -> str:
-    """Return a base64 data URI for local images; remote URLs pass through unless EMBED_REMOTE_IMAGES is set."""
-    if not url or url.startswith("data:"):
+    """The address as given; with EMBED_REMOTE_IMAGES set, the picture at an http(s) address as a data URI. Nothing is read otherwise."""
+    url = _text(url)
+    if not EMBED_REMOTE_IMAGES or not re.match(r'https?://', url, re.I):
         return url
-    if url.startswith("http://") or url.startswith("https://"):
-        if not EMBED_REMOTE_IMAGES:
-            return url
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -503,7 +520,7 @@ def _render_api_reference(b: dict) -> str:
     # Example
     example_html = ""
     if example:
-        ex_code = example.get("code", "").replace("<", "&lt;").replace(">", "&gt;")
+        ex_code = _text(example.get("code"), "").replace("<", "&lt;").replace(">", "&gt;")
         ex_lang = example.get("language", "")
         ex_label = example.get("label", "Example")
         example_html = (
@@ -1502,7 +1519,7 @@ def _render_code_diff(atom: dict) -> str:
     label     = atom.get("label", "")
     language  = atom.get("language", "")
     show_ln   = atom.get("show_line_numbers", True)
-    ctx       = int(atom.get("context_lines", 3))
+    ctx       = _whole(atom.get("context_lines", 3), 3)
     old_lines = old_code.splitlines()
     new_lines = new_code.splitlines()
     # Build unified diff with context; fall back to ndiff for small inputs
@@ -1510,7 +1527,7 @@ def _render_code_diff(atom: dict) -> str:
     rows      = []
     old_ln = new_ln = 0
     for line in diff:
-        tag, text = line[:2], _html.escape(line[2:])
+        tag, text = line[:2], _h_text(line[2:])
         if tag == "  ":
             old_ln += 1; new_ln += 1
             ln = f'<span style="min-width:28px;display:inline-block;color:#374151;user-select:none;padding-right:10px;">{new_ln}</span>' if show_ln else ""
@@ -1857,7 +1874,7 @@ def _render_skill_bars(b: dict) -> str:
 def _render_icon_stat_row(b: dict) -> str:
     stats  = b.get("stats", b.get("items", []))
     accent = b.get("accent", "#4f46e5")
-    cols   = min(len(stats), b.get("cols", 4))
+    cols   = min(len(stats), _whole(b.get("cols", 4), 4))
     cells  = ""
     for s in stats:
         color = s.get("accent", s.get("color", accent))
@@ -2090,7 +2107,7 @@ def _render_two_tone_card(b: dict) -> str:
 
 def _render_metric_row(b: dict) -> str:
     metrics = b.get("metrics", b.get("items", []))
-    cols    = min(len(metrics), b.get("cols", 4))
+    cols    = min(len(metrics), _whole(b.get("cols", 4), 4))
     cells   = ""
     for i, m in enumerate(metrics):
         accent = m.get("accent", m.get("color", b.get("accent", "#4f46e5")))
@@ -2279,7 +2296,7 @@ def _render_chip_group(b: dict) -> str:
 
 def _render_columns(b: dict) -> str:
     """Generic multi-column layout container."""
-    cols  = max(2, min(6, int(b.get("cols", b.get("columns", 2)))))
+    cols  = max(2, min(6, _whole(b.get("cols", b.get("columns", 2)), 2)))
     gap   = b.get("gap", "1.5rem")
     align = {"top": "flex-start", "center": "center", "stretch": "stretch"}.get(b.get("align", "top"), "flex-start")
     items = b.get("items", [])
@@ -2300,7 +2317,7 @@ def _render_person_card(b: dict) -> str:
     accent = b.get("accent", "#4f46e5")
     photo  = b.get("photo_url", b.get("photo", ""))
     name   = b.get("name", "")
-    initial = (name[:1] or "?").upper()
+    initial = (_text(name)[:1] or "?").upper()
     avatar = (f'<img src="{_cv_esc(photo)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;" />'
               if photo else
               f'<span style="font-size:22px;font-weight:700;color:#fff;">{_cv_esc(initial)}</span>')
@@ -2672,10 +2689,10 @@ def _render_css_dropdown_menu(b: dict) -> str:
 def _render_star_rating_input(b: dict) -> str:
     """CSS-only interactive star rating via reversed radio buttons."""
     name    = b.get("name", "rating")
-    max_s   = int(b.get("max_stars", 5))
+    max_s   = _whole(b.get("max_stars", 5), 5)
     initial = int(b.get("initial_rating", 0))
     label   = b.get("label", "")
-    uid     = abs(_wa_shash(name + str(max_s))) % 100000
+    uid     = abs(_wa_shash(_text(name) + str(max_s))) % 100000
 
     inputs_html = "".join(
         f'<input type="radio" id="sr{uid}_{i}" name="sr{uid}" value="{i}"'
@@ -2711,7 +2728,7 @@ def _render_segmented_control(b: dict) -> str:
     selected = b.get("selected_value", b.get("selected", ""))
     name     = b.get("name", "seg")
     label    = b.get("label", "")
-    uid      = abs(_wa_shash(str(options) + name)) % 100000
+    uid      = abs(_wa_shash(str(options) + _text(name))) % 100000
 
     norm = [{"value": o, "label": o} if isinstance(o, str) else o for o in options]
     if not selected and norm:
@@ -2769,7 +2786,7 @@ def _render_zoomable_image(b: dict) -> str:
     caption = '<div style="font-size:0.75rem;color:var(--muted,#5f6368);text-align:center;margin-top:4px;">Hover to zoom</div>'
     return (
         f'{style}<div data-cb="node" data-key="{_ck(b.get("image_url"), "zoomable_image")}" style="margin:1rem 0;">'
-        f'<div class="zi{uid}"><img src="{_h.escape(url)}" alt="{_h.escape(alt)}"></div>'
+        f'<div class="zi{uid}"><img src="{_h_text(url)}" alt="{_h_text(alt)}"></div>'
         f'{caption}</div>'
     )
 
@@ -2779,7 +2796,7 @@ def _render_custom_checkbox_group(b: dict) -> str:
     label   = b.get("group_label", b.get("label", ""))
     name    = b.get("name", "chk")
     options = b.get("options", b.get("items", []))
-    uid     = abs(_wa_shash(str(options) + name)) % 100000
+    uid     = abs(_wa_shash(str(options) + _text(name))) % 100000
 
     check_svg = (
         '<svg aria-hidden="true" width="11" height="9" viewBox="0 0 11 9" fill="none">'
@@ -2856,13 +2873,13 @@ def _render_testimonial_card(b: dict) -> str:
     ) if rating else ""
 
     avatar_html = (
-        f'<img src="{_h.escape(avatar_url)}" alt="{_h.escape(author_name)}" '
+        f'<img src="{_h_text(avatar_url)}" alt="{_h_text(author_name)}" '
         f'style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;">'
     ) if avatar_url else (
         f'<div style="width:40px;height:40px;border-radius:50%;background:#e8f0fe;'
         f'display:flex;align-items:center;justify-content:center;font-size:1rem;'
         f'font-weight:700;color:#1a73e8;flex-shrink:0;">'
-        f'{_h.escape(author_name[:1])}</div>'
+        f'{_h_text(author_name[:1])}</div>'
     ) if author_name else ""
 
     return (
@@ -2870,11 +2887,11 @@ def _render_testimonial_card(b: dict) -> str:
         f'border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:20px 22px;">'
         f'{stars_html}'
         f'<blockquote style="margin:0 0 16px;font-size:0.93rem;color:#374151;'
-        f'line-height:1.65;font-style:italic;">&ldquo;{_h.escape(text)}&rdquo;</blockquote>'
+        f'line-height:1.65;font-style:italic;">&ldquo;{_h_text(text)}&rdquo;</blockquote>'
         f'<div style="display:flex;align-items:center;gap:10px;">'
         f'{avatar_html}'
-        f'<div><div style="font-size:0.87rem;font-weight:700;color:#111827;">{_h.escape(author_name)}</div>'
-        f'<div style="font-size:0.78rem;color:var(--muted,#5f6368);">{_h.escape(author_title)}</div></div>'
+        f'<div><div style="font-size:0.87rem;font-weight:700;color:#111827;">{_h_text(author_name)}</div>'
+        f'<div style="font-size:0.78rem;color:var(--muted,#5f6368);">{_h_text(author_title)}</div></div>'
         f'</div></div>'
     )
 
@@ -2882,7 +2899,7 @@ def _render_testimonial_card(b: dict) -> str:
 def _render_star_rating_display(b: dict) -> str:
     """Read-only star rating with numeric score and optional review count."""
     rating       = float(b.get("rating", b.get("value", 0)))
-    max_rating   = int(b.get("max_rating", 5))
+    max_rating   = _whole(b.get("max_rating", 5), 5)
     review_count = b.get("review_count", b.get("count", None))
 
     full  = int(rating)
@@ -3020,7 +3037,7 @@ def _render_tabbed_code(b: dict) -> str:
     panels = "".join(
         f'<div style="{"display:block" if i==0 else "display:none"}">'
         f'<pre style="margin:0;padding:16px;background:#1e1e2e;font-size:0.82rem;color:#e2e8f0;overflow:auto;">'
-        f'<code>{t.get("code","").replace("<","&lt;").replace(">","&gt;")}</code></pre></div>'
+        f'<code>{_text(t.get("code"), "").replace("<","&lt;").replace(">","&gt;")}</code></pre></div>'
         for i, t in enumerate(tabs)
     )
     return (
@@ -3031,7 +3048,7 @@ def _render_tabbed_code(b: dict) -> str:
 
 
 def _render_http_request_block(b: dict) -> str:
-    method  = b.get("method", "GET").upper()
+    method  = _text(b.get("method"), "GET").upper()
     url     = b.get("url", "")
     headers = b.get("headers", {})
     body    = b.get("body", "")
@@ -3770,16 +3787,16 @@ def _render_live_demo_embed(b: dict) -> str:
     # isSafeEmbedUrl applies (cloud-run-renderer/static/a2ui-atoms-live.v1.js).
     if not url.startswith(('http://', 'https://')):
         url = '#'
-    safe_url = _h.escape(url)
-    safe_label = _h.escape(label)
-    safe_title = _h.escape(title)
+    safe_url = _h_text(url)
+    safe_label = _h_text(label)
+    safe_title = _h_text(title)
     return (
         f'<div style="margin:1.5rem 0;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.06);">'
         f'<div style="padding:8px 14px;background:#f8fafc;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;">'
         f'<span style="font-size:12px;color:var(--muted,#5f6368);font-family:monospace;">{safe_url}</span>'
         f'<a href="{safe_url}" target="_blank" rel="noopener" style="font-size:12px;color:#4f46e5;text-decoration:none;white-space:nowrap;">{safe_label}</a>'
         f'</div>'
-        f'<iframe src="{safe_url}" title="{safe_title}" style="width:100%;height:{_h.escape(str(height))};border:none;display:block;" loading="lazy" sandbox="allow-scripts allow-popups allow-forms"></iframe>'
+        f'<iframe src="{safe_url}" title="{safe_title}" style="width:100%;height:{_h_text(str(height))};border:none;display:block;" loading="lazy" sandbox="allow-scripts allow-popups allow-forms"></iframe>'
         f'</div>'
     )
 
@@ -4782,7 +4799,7 @@ def _render_status_dashboard(b: dict) -> str:
     keys = {r[2] for r in rows if r[2]}
     overall = next((k for k in ("outage", "degraded", "maintenance") if k in keys), "operational")
     title = b.get("title", "System Status")
-    esc = lambda v: _h.escape(str(v))
+    esc = lambda v: _h_text(str(v))
     out = [f'<div style="margin:1rem 0;border:1px solid var(--asw-border,#eaeaea);box-shadow:var(--a2ui-shadow,0 1px 2px rgba(0,0,0,.04),0 4px 12px rgba(0,0,0,.04));border-radius:var(--a2ui-radius,12px);overflow:hidden;background:var(--a2ui-surface,#ffffff);">',
            f'<div style="display:flex;align-items:center;gap:10px;padding:14px 16px;background:{COLORS[overall]};color:#fff;">'
            f'<span style="width:10px;height:10px;border-radius:50%;background:var(--a2ui-surface,#ffffff);opacity:.9;flex-shrink:0;"></span>'
@@ -5651,7 +5668,7 @@ def _render_task_list(b: dict) -> str:
     for task in tasks:
         text = task.get("text", "")
         completed = task.get("completed", False)
-        priority = task.get("priority", "medium").lower()
+        priority = _text(task.get("priority"), "medium").lower()
         due_date = task.get("due_date", "")
         assignee = task.get("assignee", "")
         
@@ -6331,7 +6348,7 @@ def _render_call_mood_board(b: dict) -> str:
     for theme in themes:
         term = theme.get("term", "")
         weight = theme.get("weight", 50)
-        sentiment = theme.get("sentiment", "neutral").lower()
+        sentiment = _text(theme.get("sentiment"), "neutral").lower()
         
         if sentiment in ["positive", "joy"]:
             bg = "rgba(16,185,129,0.1)"
@@ -7007,7 +7024,7 @@ def _render_feedback_prompt(b: dict) -> str:
     stars: classic CSS row-reverse trick; input:checked ~ label fills preceding stars.
     """
     import hashlib
-    fid         = "fp_" + hashlib.md5(b.get("question", "feedback").encode()).hexdigest()[:6]
+    fid         = "fp_" + hashlib.md5(_text(b.get("question"), "feedback").encode()).hexdigest()[:6]
     question    = b.get("question", "Was this helpful?")
     style       = b.get("style", "thumbs")
     placeholder = b.get("placeholder", "")
@@ -7232,7 +7249,7 @@ def _render_animated_border_card(b: dict) -> str:
     accent2 = b.get("accent2", "#818cf8")
     bg      = b.get("background", "#ffffff")
     speed   = b.get("speed", "normal")
-    bw      = int(b.get("border_width", 2))
+    bw      = _whole(b.get("border_width", 2), 2)
 
     durations = {"slow": "4s", "normal": "2.5s", "fast": "1.2s"}
     dur = durations.get(speed, "2.5s")
@@ -7333,7 +7350,7 @@ def _render_dot_grid_background(b: dict) -> str:
     body     = b.get("body", "")
     dot_color = _safe_css(b.get("dot_color"), "rgba(148,163,184,0.35)")
     background = b.get("background", "#0d1525")
-    spacing  = int(b.get("spacing", 24))
+    spacing  = _whole(b.get("spacing", 24), 24)
     dot_size = _safe_css(b.get("dot_size"), "1")
 
     if variant == "grid":
@@ -7408,7 +7425,7 @@ def _render_card_stack(b: dict) -> str:
         return ""
     bg    = b.get("background", "#1e293b")
     border = b.get("border_color", "rgba(255,255,255,0.08)")
-    h     = int(b.get("height", 160))
+    h     = _whole(b.get("height", 160), 160)
 
     n = len(cards)
     # angles and vertical offsets per position (front → back)
@@ -8447,7 +8464,7 @@ def _render_multi_select_input(b: dict) -> str:
     chips_html = "".join(
         f'<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 10px;'
         f'background:#e8f0fe;color:#1558b4;border-radius:14px;font-size:0.82rem;font-weight:500;">'
-        f'{_h.escape(next((o.get("label", v) for o in options if o.get("value")==v), v))}'
+        f'{_h_text(next((o.get("label", v) for o in options if o.get("value")==v), v))}'
         f'<span style="color:#5f6368;margin-left:1px;cursor:pointer;">×</span></span>'
         for v in selected
     )
@@ -8457,12 +8474,12 @@ def _render_multi_select_input(b: dict) -> str:
         f'cursor:pointer;font-size:0.87rem;color:#3c4043;">'
         f'<span style="width:16px;height:16px;border:2px solid #dadce0;border-radius:3px;'
         f'flex-shrink:0;display:inline-block;"></span>'
-        f'{_h.escape(o.get("label",""))}</div>'
+        f'{_h_text(o.get("label",""))}</div>'
         for o in avail[:6]
     )
     label_html = (
         f'<label style="display:block;font-size:0.83rem;font-weight:600;'
-        f'color:#3c4043;margin-bottom:5px;">{_h.escape(label)}</label>'
+        f'color:#3c4043;margin-bottom:5px;">{_h_text(label)}</label>'
     ) if label else ""
     return (
         f'<div style="margin:1rem 0;max-width:360px;">{label_html}'
@@ -8471,7 +8488,7 @@ def _render_multi_select_input(b: dict) -> str:
         f'<div style="display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#fff;'
         f'border-bottom:1px solid #f1f3f4;min-height:42px;align-items:center;">'
         f'{chips_html}'
-        f'<input type="text" placeholder="{_h.escape(placeholder)}" '
+        f'<input type="text" placeholder="{_h_text(placeholder)}" '
         f'style="border:none;outline:none;font-size:0.87rem;color:#3c4043;'
         f'background:transparent;min-width:90px;flex:1;padding:2px 0;"></div>'
         f'{avail_html}</div></div>'
@@ -8499,7 +8516,7 @@ def _render_otp_input(b: dict) -> str:
         )
     label_html = (
         f'<div style="font-size:0.83rem;font-weight:600;color:#3c4043;margin-bottom:10px;">'
-        f'{_h.escape(label)}</div>'
+        f'{_h_text(label)}</div>'
     ) if label else ""
     return f'<div style="margin:1rem 0;">{label_html}<div style="display:flex;gap:8px;">{boxes}</div></div>'
 
@@ -8509,11 +8526,11 @@ def _render_bento_grid(b: dict) -> str:
     import html as _h
     tiles   = b.get("tiles", [])
     heading = b.get("heading", "")
-    cols    = int(b.get("columns", 3))
+    cols    = _whole(b.get("columns", 3), 3)
 
     heading_html = (
         f'<h3 style="font-size:1.3rem;font-weight:700;color:#202124;margin:0 0 16px;">'
-        f'{_h.escape(heading)}</h3>'
+        f'{_h_text(heading)}</h3>'
     ) if heading else ""
 
     _COLORS = ["#1a73e8","#34a853","#ea4335","#fbbc04","#9c27b0","#00bcd4","#ff6d00","#00897b"]
@@ -8522,7 +8539,7 @@ def _render_bento_grid(b: dict) -> str:
         title    = tile.get("title", "")
         subtitle = tile.get("subtitle", tile.get("description", ""))
         icon     = tile.get("icon", "")
-        span     = int(tile.get("span", 1))
+        span     = _whole(tile.get("span", 1), 1)
         color    = tile.get("color", _COLORS[i % len(_COLORS)])
         bg       = tile.get("background", f"{_cv_esc(color)}0d")
         col_span = f"1 / span {min(span, cols)}" if span > 1 else "auto"
@@ -8532,8 +8549,8 @@ def _render_bento_grid(b: dict) -> str:
             f'border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:20px 22px;display:flex;flex-direction:column;gap:6px;">'
             f'{icon_html}'
             f'<div style="font-size:{"1.05rem" if span>1 else "0.92rem"};'
-            f'font-weight:700;color:#202124;">{_h.escape(title)}</div>'
-            f'<div style="font-size:0.82rem;color:#5f6368;line-height:1.55;">{_h.escape(subtitle)}</div>'
+            f'font-weight:700;color:#202124;">{_h_text(title)}</div>'
+            f'<div style="font-size:0.82rem;color:#5f6368;line-height:1.55;">{_h_text(subtitle)}</div>'
             f'</div>'
         )
     return (
@@ -8553,24 +8570,24 @@ def _render_cta_section(b: dict) -> str:
     bg        = b.get("background", "#1a73e8")
 
     primary_html = (
-        f'<a href="{_h.escape(primary.get("url","#"))}" '
+        f'<a href="{_h_text(primary.get("url","#"))}" '
         f'style="display:inline-flex;align-items:center;padding:11px 22px;'
         f'background:#ffffff;background:var(--a2ui-surface,#ffffff);color:{_cv_esc(bg)};font-size:0.9rem;font-weight:700;'
-        f'border-radius:12px;border-radius:var(--a2ui-radius,12px);text-decoration:none;">{_h.escape(primary.get("label",""))}</a>'
+        f'border-radius:12px;border-radius:var(--a2ui-radius,12px);text-decoration:none;">{_h_text(primary.get("label",""))}</a>'
     ) if primary else ""
     secondary_html = (
-        f'<a href="{_h.escape(secondary.get("url","#"))}" '
+        f'<a href="{_h_text(secondary.get("url","#"))}" '
         f'style="display:inline-flex;align-items:center;padding:11px 22px;'
         f'background:rgba(255,255,255,0.15);color:#fff;font-size:0.9rem;font-weight:600;'
         f'border-radius:8px;text-decoration:none;border:1px solid rgba(255,255,255,0.4);">'
-        f'{_h.escape(secondary.get("label",""))}</a>'
+        f'{_h_text(secondary.get("label",""))}</a>'
     ) if secondary else ""
 
     return (
         f'<div style="margin:1.5rem 0;background:{_cv_esc(bg)};border-radius:14px;padding:36px 32px;text-align:center;">'
-        f'<h3 style="font-size:1.4rem;font-weight:800;color:#fff;margin:0 0 10px;">{_h.escape(heading)}</h3>'
+        f'<h3 style="font-size:1.4rem;font-weight:800;color:#fff;margin:0 0 10px;">{_h_text(heading)}</h3>'
         f'<p style="font-size:0.93rem;color:rgba(255,255,255,0.85);margin:0 auto 24px;'
-        f'max-width:480px;line-height:1.65;">{_h.escape(body)}</p>'
+        f'max-width:480px;line-height:1.65;">{_h_text(body)}</p>'
         f'<div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">'
         f'{primary_html}{secondary_html}</div></div>'
     )
@@ -8637,7 +8654,7 @@ def _render_combobox(b: dict) -> str:
     req_star    = '<span style="color:#ea4335;margin-left:2px;">*</span>' if "required" in rules else ""
 
     datalist_id   = f"dl-{_cv_esc(name)}"
-    datalist_opts = "".join(f'<option value="{_h.escape(o.get("label",""))}"></option>' for o in options)
+    datalist_opts = "".join(f'<option value="{_h_text(o.get("label",""))}"></option>' for o in options)
 
     selected_label = next((o.get("label","") for o in options if o.get("value") == selected), "")
 
@@ -8651,7 +8668,7 @@ def _render_combobox(b: dict) -> str:
             f'<div style="display:flex;align-items:center;gap:6px;padding:8px 12px;'
             f'cursor:pointer;background:{bg};font-size:0.88rem;color:#3c4043;font-weight:{fw};">'
             f'<span style="color:#1a73e8;width:14px;flex-shrink:0;">{check}</span>'
-            f'{_h.escape(o.get("label",""))}</div>'
+            f'{_h_text(o.get("label",""))}</div>'
         )
     if len(options) > 7:
         opts_html += (
@@ -8661,7 +8678,7 @@ def _render_combobox(b: dict) -> str:
 
     label_html = (
         f'<label for="{_cv_esc(name)}" style="display:block;font-size:0.83rem;font-weight:600;'
-        f'color:#3c4043;margin-bottom:5px;">{_h.escape(label)}{req_star}</label>'
+        f'color:#3c4043;margin-bottom:5px;">{_h_text(label)}{req_star}</label>'
     ) if label else ""
 
     return (
@@ -8674,7 +8691,7 @@ def _render_combobox(b: dict) -> str:
         f'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2">'
         f'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>'
         f'<input type="text" id="{_cv_esc(name)}" name="{_cv_esc(name)}" list="{datalist_id}" '
-        f'placeholder="{_h.escape(placeholder)}" value="{_h.escape(selected_label)}" '
+        f'placeholder="{_h_text(placeholder)}" value="{_h_text(selected_label)}" '
         f'style="flex:1;border:none;outline:none;padding:9px 0;font-size:0.9rem;'
         f'color:#3c4043;background:transparent;">'
         f'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2">'
@@ -8693,15 +8710,15 @@ def _render_feature_grid(b: dict) -> str:
     heading     = b.get("heading", "")
     description = b.get("description", "")
     features    = b.get("features", [])
-    columns     = int(b.get("columns", 3))
+    columns     = _whole(b.get("columns", 3), 3)
 
     heading_html = (
         f'<h3 style="font-size:1.3rem;font-weight:700;color:#202124;margin:0 0 8px;">'
-        f'{_h.escape(heading)}</h3>'
+        f'{_h_text(heading)}</h3>'
     ) if heading else ""
     desc_html = (
         f'<p style="font-size:0.93rem;color:#5f6368;margin:0 0 28px;max-width:560px;line-height:1.6;">'
-        f'{_h.escape(description)}</p>'
+        f'{_h_text(description)}</p>'
     ) if description else ""
 
     _COLORS = ["#1a73e8","#34a853","#ea4335","#fbbc04","#9c27b0","#00bcd4","#ff6d00","#00897b"]
@@ -8715,16 +8732,16 @@ def _render_feature_grid(b: dict) -> str:
         badge_html = (
             f'<span style="font-size:0.68rem;font-weight:600;letter-spacing:.05em;'
             f'text-transform:uppercase;color:{_cv_esc(color)};background:{_cv_esc(color)}1a;'
-            f'padding:2px 7px;border-radius:10px;margin-left:8px;">{_h.escape(badge)}</span>'
+            f'padding:2px 7px;border-radius:10px;margin-left:8px;">{_h_text(badge)}</span>'
         ) if badge else ""
-        k = _h.escape(str(title))
+        k = _h_text(str(title))
         items_html += (
             f'<div data-cb="tile" data-key="{k}" style="display:flex;flex-direction:column;gap:10px;">'
             f'<div style="width:42px;height:42px;border-radius:10px;background:{_cv_esc(color)}18;'
             f'display:flex;align-items:center;justify-content:center;font-size:1.15rem;">{_cv_esc(icon)}</div>'
             f'<div data-cb="label" data-key="{k}" style="font-size:0.95rem;font-weight:600;color:#202124;">'
-            f'{_h.escape(title)}{badge_html}</div>'
-            f'<div style="font-size:0.85rem;color:#5f6368;line-height:1.6;">{_h.escape(desc)}</div>'
+            f'{_h_text(title)}{badge_html}</div>'
+            f'<div style="font-size:0.85rem;color:#5f6368;line-height:1.6;">{_h_text(desc)}</div>'
             f'</div>'
         )
 
@@ -8747,9 +8764,9 @@ def _render_navigation_menu(b: dict) -> str:
     cta       = b.get("cta", None)
 
     brand_html = (
-        f'<a href="{_h.escape(brand_url)}" style="font-size:0.97rem;font-weight:700;'
+        f'<a href="{_h_text(brand_url)}" style="font-size:0.97rem;font-weight:700;'
         f'color:#202124;text-decoration:none;margin-right:20px;white-space:nowrap;'
-        f'letter-spacing:-.01em;">{_h.escape(brand)}</a>'
+        f'letter-spacing:-.01em;">{_h_text(brand)}</a>'
     ) if brand else ""
 
     nav_items_html = ""
@@ -8764,7 +8781,7 @@ def _render_navigation_menu(b: dict) -> str:
             nav_items_html += (
                 f'<span style="display:inline-flex;align-items:center;gap:3px;padding:6px 11px;'
                 f'font-size:0.87rem;font-weight:500;border-radius:6px;cursor:pointer;{active_style}">'
-                f'{_h.escape(label)}'
+                f'{_h_text(label)}'
                 f'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>'
                 f'</span>'
             )
@@ -8775,34 +8792,34 @@ def _render_navigation_menu(b: dict) -> str:
                     c_lbl  = child.get("label", "")
                     c_desc = child.get("description", "")
                     desc_h = (
-                        f'<div style="font-size:0.77rem;color:#5f6368;margin-top:2px;">{_h.escape(c_desc)}</div>'
+                        f'<div style="font-size:0.77rem;color:#5f6368;margin-top:2px;">{_h_text(c_desc)}</div>'
                     ) if c_desc else ""
                     child_items += (
-                        f'<a href="{_h.escape(c_url)}" style="display:block;padding:9px 12px;'
+                        f'<a href="{_h_text(c_url)}" style="display:block;padding:9px 12px;'
                         f'border-radius:6px;text-decoration:none;">'
-                        f'<div style="font-size:0.87rem;font-weight:500;color:#202124;">{_h.escape(c_lbl)}</div>'
+                        f'<div style="font-size:0.87rem;font-weight:500;color:#202124;">{_h_text(c_lbl)}</div>'
                         f'{desc_h}</a>'
                     )
                 first_submenu_html = (
                     f'<div style="border-top:1px solid #e8eaed;background:#fafafa;padding:8px 16px 12px;">'
                     f'<div style="font-size:0.72rem;font-weight:600;color:#80868b;letter-spacing:.07em;'
-                    f'text-transform:uppercase;padding:6px 12px 4px;">{_h.escape(label)}</div>'
+                    f'text-transform:uppercase;padding:6px 12px 4px;">{_h_text(label)}</div>'
                     f'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px;">'
                     f'{child_items}</div>'
                     f'</div>'
                 )
         else:
             nav_items_html += (
-                f'<a href="{_h.escape(url)}" style="padding:6px 11px;font-size:0.87rem;'
+                f'<a href="{_h_text(url)}" style="padding:6px 11px;font-size:0.87rem;'
                 f'font-weight:500;{active_style}text-decoration:none;border-radius:6px;">'
-                f'{_h.escape(label)}</a>'
+                f'{_h_text(label)}</a>'
             )
 
     cta_html = (
-        f'<a href="{_h.escape(cta.get("url","#"))}" style="margin-left:auto;padding:7px 16px;'
+        f'<a href="{_h_text(cta.get("url","#"))}" style="margin-left:auto;padding:7px 16px;'
         f'background:#1a73e8;color:#fff;font-size:0.84rem;font-weight:600;'
         f'border-radius:6px;text-decoration:none;white-space:nowrap;">'
-        f'{_h.escape(cta.get("label",""))}</a>'
+        f'{_h_text(cta.get("label",""))}</a>'
     ) if cta else ""
 
     return (
@@ -9732,7 +9749,7 @@ def _render_media_stream_card(b: dict) -> str:
     title  = b.get("title", "")
     height = b.get("height", "360px")
 
-    embed_url = _h.escape(url)
+    embed_url = _h_text(url)
     platform  = "Media"
     # True only when embed_url was REWRITTEN to a platform's own canonical
     # embed endpoint below, never for the untouched custom-stream fallback
@@ -9794,7 +9811,7 @@ def _render_media_stream_card(b: dict) -> str:
         f'<div style="padding:8px 14px;background:#1e293b;'
         f'font-size:0.78rem;color:#94a3b8;display:flex;align-items:center;gap:6px;">'
         f'<span style="color:#64748b;font-size:0.68rem;">▶</span>'
-        f'<span style="font-weight:500;">{_h.escape(label)}</span>'
+        f'<span style="font-weight:500;">{_h_text(label)}</span>'
         f'</div>'
     )
     if not embed_url:
@@ -9860,7 +9877,7 @@ def _render_live_aggregator(b: dict) -> str:
     title_html = (
         f'<div style="font-size:0.78rem;font-weight:600;color:#94a3b8;'
         f'text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px;">'
-        f'{_h.escape(title)}</div>'
+        f'{_h_text(title)}</div>'
     ) if title else ""
 
     rows = ""
@@ -9875,7 +9892,7 @@ def _render_live_aggregator(b: dict) -> str:
         rows += (
             f'<div style="margin-bottom:12px;">'
             f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">'
-            f'<span style="font-size:0.85rem;color:#e2e8f0;font-weight:500;">{_h.escape(label)}</span>'
+            f'<span style="font-size:0.85rem;color:#e2e8f0;font-weight:500;">{_h_text(label)}</span>'
             f'{val_html}</div>'
             f'<div style="height:8px;background:#1e293b;border-radius:4px;overflow:hidden;">'
             f'<div style="height:100%;width:{pct:.1f}%;background:{_cv_esc(color)};border-radius:4px;'
@@ -9903,7 +9920,7 @@ def _render_vote_button_group(b: dict) -> str:
     title_html = (
         f'<div style="font-size:0.78rem;font-weight:600;color:#94a3b8;'
         f'text-transform:uppercase;letter-spacing:.07em;margin-bottom:12px;">'
-        f'{_h.escape(title)}</div>'
+        f'{_h_text(title)}</div>'
     ) if title else ""
 
     if style == "neon":
@@ -9950,8 +9967,8 @@ def _render_vote_button_group(b: dict) -> str:
         bid      = f"{name}_{_cv_esc(i)}"
         btns += (
             f'<span style="display:inline-block;">'
-            f'<input type="{inp}" id="{bid}" name="{name}" value="{_h.escape(value)}" {checked}>'
-            f'<label for="{bid}">{_h.escape(label)}</label>'
+            f'<input type="{inp}" id="{bid}" name="{name}" value="{_h_text(value)}" {checked}>'
+            f'<label for="{bid}">{_h_text(label)}</label>'
             f'</span>'
         )
     return (
@@ -9967,8 +9984,8 @@ def _render_vote_button_group(b: dict) -> str:
 
 def _render_skeleton_stage_card(b: dict) -> str:
     variant = b.get("variant", "card")
-    lines   = max(1, int(b.get("lines", 3)))
-    count   = max(1, int(b.get("count", 1)))
+    lines   = max(1, _whole(b.get("lines", 3), 3))
+    count   = max(1, _whole(b.get("count", 1), 1))
     uid     = abs(_wa_shash(variant + str(lines) + str(count))) % 100000
 
     css = (
@@ -10257,7 +10274,7 @@ def _render_encrypted_reveal(atom: dict) -> str:
     color    = atom.get("color", "#f1f5f9")
     s_color  = _safe_css(atom.get("scramble_color"), "#38bdf8")
     delay    = atom.get("delay", "0s")
-    frames   = min(max(atom.get("frames", 8), 3), 20)
+    frames   = min(max(_whole(atom.get("frames", 8), 8), 3), 20)
     bg       = atom.get("background", "transparent")
     speed_map = {"slow": "2.4s", "normal": "1.4s", "fast": "0.8s"}
     total_dur = speed_map.get(atom.get("speed", "normal"), "1.4s")
@@ -10584,7 +10601,7 @@ def _render_svg_path_draw(b: dict) -> str:
     import hashlib
     uid   = hashlib.md5(str(b).encode()).hexdigest()[:6]
     color = b.get("color", "#4f46e5")
-    dur   = float(b.get("duration", 1.5))
+    dur   = _real(b.get("duration", 1.5), 1.5)
     label = b.get("label", "")
     label_html = f'<div style="font-size:0.8rem;color:var(--muted,#5f6368);text-align:center;margin-top:4px;">{_cv_esc(label)}</div>' if label else ""
 
@@ -10645,7 +10662,7 @@ def _render_svg_path_draw(b: dict) -> str:
         )
 
     # Shape mode
-    width  = int(b.get("width", 3))
+    width  = _whole(b.get("width", 3), 3)
     shape  = b.get("shape", "arrow")
 
     # Tree — multi-path sequential draw
@@ -10928,7 +10945,7 @@ def _render_agent_sketchpad(b: dict) -> str:
     label = b.get("label", "")
     uid = hashlib.md5(str(b).encode()).hexdigest()[:6]
     label_html = (
-        f'<div style="font-size:0.85rem;font-weight:600;color:var(--muted,#5f6368);margin-bottom:8px;">{_html.escape(label)}</div>'
+        f'<div style="font-size:0.85rem;font-weight:600;color:var(--muted,#5f6368);margin-bottom:8px;">{_h_text(label)}</div>'
         if label else ""
     )
     import xml.etree.ElementTree as ET
@@ -10953,7 +10970,7 @@ def _render_agent_sketchpad(b: dict) -> str:
         f'<div style="margin:1rem 0;">'
         f'<style>@keyframes sketch-draw-{uid}{{to{{stroke-dashoffset:0;}}}}</style>'
         f'{label_html}'
-        f'<svg viewBox="{_html.escape(view_box)}" role="img" aria-label="{_html.escape(label or "Agent sketchpad drawing")}" style="width:100%;height:auto;'
+        f'<svg viewBox="{_h_text(view_box)}" role="img" aria-label="{_h_text(label or "Agent sketchpad drawing")}" style="width:100%;height:auto;'
         f'border:1px solid #e5e7eb;border-radius:8px;" xmlns="http://www.w3.org/2000/svg">'
         + "".join(elements) +
         f'</svg></div>'
@@ -11289,7 +11306,7 @@ _RENDERERS["reveal"] = _render_reveal
 def _render_shimmer_text(b: dict) -> str:
     import hashlib, html as _html
     uid  = hashlib.md5(str(b).encode()).hexdigest()[:6]
-    text = _html.escape(b.get("text", ""))
+    text = _h_text(b.get("text", ""))
     size = b.get("size", "2rem")
     fr   = _safe_css(b.get("from"), "#4f46e5")
     to   = _safe_css(b.get("to"), "#a855f7")
@@ -11376,8 +11393,8 @@ def _render_progress_ring(b: dict) -> str:
     import hashlib, math
     uid   = hashlib.md5(str(b).encode()).hexdigest()[:6]
     value = min(100, max(0, float(b.get("value", 0))))
-    size  = int(b.get("size", 100))
-    sw    = int(b.get("stroke_width", 8))
+    size  = _whole(b.get("size", 100), 100)
+    sw    = _whole(b.get("stroke_width", 8), 8)
     color = b.get("color", "var(--a2ui-accent,#4f46e5)")
     track = b.get("track_color", "var(--border,#334155)")
     label = b.get("label", "")
@@ -11411,8 +11428,8 @@ def _render_confetti_burst(b: dict) -> str:
     uid     = hashlib.md5(str(b).encode()).hexdigest()[:6]
     trigger = b.get("trigger", "button")
     label   = b.get("label", "Celebrate!")
-    count   = int(b.get("count", 80))
-    dur     = int(b.get("duration", 2000))
+    count   = _whole(b.get("count", 80), 80)
+    dur     = _whole(b.get("duration", 2000), 2000)
     colors  = b.get("colors") or ["#4f46e5","#a855f7","#ec4899","#f59e0b","#34d399","#38bdf8"]
     colors_js = _js_json([c for c in colors if isinstance(c, str) and _gd_css(c)] if isinstance(colors, list) else []) if colors else '[]'
     if trigger == "load":
@@ -11455,7 +11472,7 @@ _RENDERERS["confetti_burst"] = _render_confetti_burst
 def _render_ripple_button(b: dict) -> str:
     import hashlib, html as _html
     uid   = hashlib.md5(str(b).encode()).hexdigest()[:6]
-    label = _html.escape(b.get("label", "Click me"))
+    label = _h_text(b.get("label", "Click me"))
     url   = b.get("url", "")
     icon  = b.get("icon", "")
     accent = b.get("accent", "#4f46e5")
@@ -11475,7 +11492,7 @@ def _render_ripple_button(b: dict) -> str:
         f'this.appendChild(r);setTimeout(function(){{r.remove();}},600);'
     )
     if url:
-        el = f'<a href="{_html.escape(url)}" onclick="{click}"'
+        el = f'<a href="{_h_text(url)}" onclick="{click}"'
     else:
         el = f'<button onclick="{click}"'
     return (
@@ -11496,7 +11513,7 @@ def _render_wave_divider(b: dict) -> str:
     import hashlib
     uid   = hashlib.md5(str(b).encode()).hexdigest()[:6]
     color = b.get("color", "var(--a2ui-accent,#4f46e5)")
-    h     = int(b.get("height", 60))
+    h     = _whole(b.get("height", 60), 60)
     speed = b.get("speed", 8)
     opacity = b.get("opacity", 0.15)
     flip  = b.get("flip", False)
@@ -11531,7 +11548,7 @@ def _render_floating_badge(b: dict) -> str:
     shadow_css = (
         f'0 8px 24px rgba(0,0,0,0.18)' if shadow else 'none'
     )
-    label_html = f'<div style="font-size:0.78rem;color:var(--muted,#5f6368);margin-top:6px;">{_html.escape(label)}</div>' if label else ""
+    label_html = f'<div style="font-size:0.78rem;color:var(--muted,#5f6368);margin-top:6px;">{_h_text(label)}</div>' if label else ""
     return (
         f'<style>'
         f'@keyframes fb_{uid}{{0%,100%{{transform:translateY(0);box-shadow:{shadow_css};}}'
@@ -11614,7 +11631,7 @@ def _render_pulse_dot(b: dict) -> str:
     speed  = b.get("speed", 1.8)
     inline = b.get("inline", True)
     display = "inline-flex" if inline else "flex"
-    label_html = f'<span style="font-size:0.82rem;color:var(--muted,#5f6368);margin-left:8px;">{_html.escape(label)}</span>' if label else ""
+    label_html = f'<span style="font-size:0.82rem;color:var(--muted,#5f6368);margin-left:8px;">{_h_text(label)}</span>' if label else ""
     return (
         f'<style>'
         f'@keyframes pd_{uid}{{0%,100%{{transform:scale(1);opacity:1;}}'
@@ -11637,7 +11654,7 @@ def _render_loading_dots(b: dict) -> str:
     sz    = size_map.get(b.get("size", "md"), 9)
     label = b.get("label", "")
     align = b.get("align", "flex-start")
-    label_html = f'<span style="font-size:0.82rem;color:var(--muted,#5f6368);margin-left:8px;">{_html.escape(label)}</span>' if label else ""
+    label_html = f'<span style="font-size:0.82rem;color:var(--muted,#5f6368);margin-left:8px;">{_h_text(label)}</span>' if label else ""
     dots = "".join(
         f'<span style="width:{sz}px;height:{sz}px;border-radius:50%;background:{_cv_esc(color)};'
         f'display:inline-block;animation:ld_{uid} 1.1s ease-in-out {i*0.18:.2f}s infinite;"></span>'
@@ -11659,7 +11676,7 @@ def _render_countdown_ring(b: dict) -> str:
     import hashlib, math
     uid      = hashlib.md5(str(b).encode()).hexdigest()[:6]
     duration = int(b.get("duration_sec", 60))
-    size     = int(b.get("size", 80))
+    size     = _whole(b.get("size", 80), 80)
     color    = b.get("color", "var(--a2ui-accent,#4f46e5)")
     label    = b.get("label", "")
     sw       = max(4, size // 12)
@@ -11695,8 +11712,8 @@ def _render_skeleton(b: dict) -> str:
     import hashlib
     uid  = hashlib.md5(str(b).encode()).hexdigest()[:6]
     kind = b.get("type_", b.get("skeleton_type", "text"))
-    rows = int(b.get("rows", 3))
-    cols = int(b.get("cols", 3))
+    rows = _whole(b.get("rows", 3), 3)
+    cols = _whole(b.get("cols", 3), 3)
     height = b.get("height", "200px")
     base = (
         f'<style>'
@@ -11856,11 +11873,11 @@ def _render_cursor_glow(b: dict) -> str:
     import hashlib
     uid    = hashlib.md5(str(b).encode()).hexdigest()[:6]
     color  = b.get("colour", b.get("color", "#4f46e5"))
-    size   = int(b.get("size", 380))
-    opacity = float(b.get("opacity", 0.18))
-    speed  = float(b.get("speed", 0.1))
+    size   = _whole(b.get("size", 380), 380)
+    opacity = _real(b.get("opacity", 0.18), 0.18)
+    speed  = _real(b.get("speed", 0.1), 0.1)
     blend  = b.get("blend", "screen")
-    h      = int(b.get("height", 220))
+    h      = _whole(b.get("height", 220), 220)
     return (
         f'<div id="cgw_{uid}" style="position:relative;overflow:hidden;height:{h}px;'
         f'background:var(--bg,#0c1117);border-radius:12px;border-radius:var(--a2ui-radius,12px);">'
@@ -11890,10 +11907,10 @@ def _render_cursor_trail(b: dict) -> str:
     import hashlib
     uid    = hashlib.md5(str(b).encode()).hexdigest()[:6]
     color  = b.get("colour", b.get("color", "#4f46e5"))
-    length = int(b.get("length", 16))
-    size   = int(b.get("size", 10))
-    speed  = float(b.get("speed", 0.35))
-    h      = int(b.get("height", 200))
+    length = _whole(b.get("length", 16), 16)
+    size   = _whole(b.get("size", 10), 10)
+    speed  = _real(b.get("speed", 0.35), 0.35)
+    h      = _whole(b.get("height", 200), 200)
     return (
         f'<div id="ctw_{uid}" style="position:relative;overflow:hidden;height:{h}px;'
         f'background:var(--bg,#0c1117);border-radius:12px;border-radius:var(--a2ui-radius,12px);cursor:none;"></div>'
@@ -11929,11 +11946,11 @@ _RENDERERS["cursor_trail"] = _render_cursor_trail
 def _render_particle_burst(b: dict) -> str:
     import hashlib
     uid     = hashlib.md5(str(b).encode()).hexdigest()[:6]
-    count   = int(b.get("count", 14))
+    count   = _whole(b.get("count", 14), 14)
     colours = b.get("colours", b.get("colors")) or ["#4f46e5","#a855f7","#ec4899","#f59e0b","#34d399"]
-    size    = int(b.get("size", 8))
-    dur     = int(b.get("duration", 700))
-    gravity = float(b.get("gravity", 1.2))
+    size    = _whole(b.get("size", 8), 8)
+    dur     = _whole(b.get("duration", 700), 700)
+    gravity = _real(b.get("gravity", 1.2), 1.2)
     cols_js = _js_json([c for c in colours if isinstance(c, str) and _gd_css(c)] if isinstance(colours, list) else []) if colours else '[]'
     return (
         f'<script>(function(){{'
@@ -11962,11 +11979,11 @@ _RENDERERS["particle_burst"] = _render_particle_burst
 def _render_spotlight_cursor(b: dict) -> str:
     import hashlib
     uid      = hashlib.md5(str(b).encode()).hexdigest()[:6]
-    radius   = int(b.get("radius", 180))
-    darkness = float(b.get("darkness", 0.82))
+    radius   = _whole(b.get("radius", 180), 180)
+    darkness = _real(b.get("darkness", 0.82), 0.82)
     color    = b.get("colour", b.get("color", "rgba(0,0,0)"))
-    soft     = int(b.get("soft_edge", 60))
-    h        = int(b.get("height", 280))
+    soft     = _whole(b.get("soft_edge", 60), 60)
+    h        = _whole(b.get("height", 280), 280)
     return (
         f'<div id="spw_{uid}" style="position:relative;overflow:hidden;height:{h}px;'
         f'background:var(--bg,#0c1117);border-radius:12px;border-radius:var(--a2ui-radius,12px);cursor:crosshair;">'
@@ -11998,15 +12015,15 @@ def _render_magnetic_element(b: dict) -> str:
     label    = b.get("label", "")
     content  = b.get("content", "")
     accent   = b.get("accent", "var(--a2ui-accent,#4f46e5)")
-    radius   = int(b.get("radius", 120))
-    strength = float(b.get("strength", 0.4))
+    radius   = _whole(b.get("radius", 120), 120)
+    strength = _real(b.get("strength", 0.4), 0.4)
     if content:
         inner = _cv_esc(content)  # payload text, never markup (2026-10-01)
     elif label:
         inner = (
             f'<span style="background:{_cv_esc(accent)};color:#fff;font-weight:700;'
             f'font-size:0.9rem;padding:10px 22px;border-radius:9999px;display:inline-block;">'
-            f'{_html.escape(label)}</span>'
+            f'{_h_text(label)}</span>'
         )
     else:
         inner = f'<span style="color:var(--muted,#5f6368);font-style:italic;">magnetic element</span>'
@@ -12035,7 +12052,7 @@ def _render_tilt_card(b: dict) -> str:
     uid      = hashlib.md5(str(b).encode()).hexdigest()[:6]
     title    = b.get("title", "")
     content  = b.get("content", "")
-    max_tilt = float(b.get("max_tilt", 14))
+    max_tilt = _real(b.get("max_tilt", 14), 14)
     glare    = b.get("glare", True)
     accent   = b.get("accent", "rgba(255,255,255,0.15)")
     title_html = f'<div style="font-size:1rem;font-weight:700;color:#f1f5f9;margin-bottom:8px;">{_cv_esc(title)}</div>' if title else ""
@@ -12083,11 +12100,11 @@ def _render_word_reveal(b: dict) -> str:
     grad   = b.get("gradient", "")
     size   = b.get("size", "clamp(2rem,5vw,3.5rem)")
     weight = b.get("weight", 800)
-    words  = text.split()
+    words  = _text(text).split()
     spans  = "".join(
         f'<span style="opacity:0;display:inline-block;'
         f'animation:wr_{uid} 0.5s ease-out {i*80}ms both;margin:0 0.12em 0 0;">'
-        f'{_html.escape(w)}</span>'
+        f'{_h_text(w)}</span>'
         for i, w in enumerate(words)
     )
     color_css = f"background:{_cv_esc(grad)};-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;" if grad else f"color:{_cv_esc(color)};"
@@ -12157,11 +12174,11 @@ _RENDERERS["count_up_stat"] = _render_count_up_stat
 def _render_reveal_line(b: dict) -> str:
     import hashlib, html as _html
     uid   = hashlib.md5(str(b).encode()).hexdigest()[:6]
-    text  = _html.escape(b.get("text", ""))
+    text  = _h_text(b.get("text", ""))
     grad  = b.get("gradient", "linear-gradient(90deg,#4f46e5,#ec4899)")
     size  = b.get("size", "clamp(2.5rem,6vw,4rem)")
     weight = b.get("weight", 900)
-    dur   = int(b.get("duration", 800))
+    dur   = _whole(b.get("duration", 800), 800)
     return (
         f'<style>'
         f'@keyframes rl_{uid}{{from{{clip-path:inset(0 100% 0 0);}}to{{clip-path:inset(0 0% 0 0);}}}}'
@@ -12178,7 +12195,7 @@ _RENDERERS["reveal_line"] = _render_reveal_line
 
 def _render_gradient_heading(b: dict) -> str:
     import html as _html
-    text   = _html.escape(b.get("text", ""))
+    text   = _h_text(b.get("text", ""))
     grad   = b.get("gradient", "linear-gradient(135deg,#4f46e5,#a855f7,#ec4899)")
     size   = b.get("size", "clamp(1.8rem,4vw,3rem)")
     weight = b.get("weight", 900)
@@ -12194,14 +12211,14 @@ _RENDERERS["gradient_heading"] = _render_gradient_heading
 
 def _render_display_quote(b: dict) -> str:
     import html as _html
-    text   = _html.escape(b.get("text", ""))
+    text   = _h_text(b.get("text", ""))
     attr   = b.get("attribution", "")
     color  = b.get("colour", b.get("color", "var(--a2ui-accent,#4f46e5)"))
     size   = b.get("size", "clamp(1.4rem,3vw,2.2rem)")
     align  = b.get("align", "center")
     attr_html = (
         f'<div style="font-size:0.82rem;letter-spacing:0.06em;font-family:monospace;'
-        f'color:{_cv_esc(color)};margin-top:16px;">&mdash; {_html.escape(attr)}</div>'
+        f'color:{_cv_esc(color)};margin-top:16px;">&mdash; {_h_text(attr)}</div>'
     ) if attr else ""
     return (
         f'<div data-cb="node" data-key="{_ck(b.get("text"), "display_quote")}" style="margin:1.5rem 0;text-align:{_cv_esc(align)};padding:0 1rem;">'
@@ -12261,7 +12278,7 @@ _RENDERERS["split_stat"] = _render_split_stat
 
 def _render_section_label(b: dict) -> str:
     import html as _html
-    text   = _html.escape(b.get("text", "")).upper()
+    text   = _h_text(b.get("text", "")).upper()
     color  = b.get("colour", b.get("color", "var(--a2ui-accent,#4f46e5)"))
     margin = b.get("margin", "24px 0 12px")
     return (
@@ -12322,10 +12339,10 @@ def _render_math_block(b: dict) -> str:
     mathml = _sanitize_mathml(b.get("mathml", "") or "")
     if "<math" not in mathml.lower():
         mathml = '<math display="block">' + mathml + '</math>'
-    caption = _html.escape(b.get("caption", ""))
-    number = _html.escape(b.get("number", ""))
+    caption = _h_text(b.get("caption", ""))
+    number = _h_text(b.get("number", ""))
     align = "left" if b.get("align") == "left" else "center"
-    size = _html.escape(str(b.get("size", "clamp(1.1rem,2.5vw,1.6rem)")))
+    size = _h_text(str(b.get("size", "clamp(1.1rem,2.5vw,1.6rem)")))
     num_html = (
         f'<span style="position:absolute;right:0;top:50%;transform:translateY(-50%);'
         f'font-size:0.9rem;color:var(--text-muted,#6b7280);font-family:ui-monospace,monospace;">'
@@ -12353,12 +12370,12 @@ def _render_text_highlight(b: dict) -> str:
     weight = b.get("weight", 600)
     align  = b.get("align", "left")
     def _replace(m):
-        word = _html.escape(m.group(1))
+        word = _h_text(m.group(1))
         return (
             f'<mark style="background:transparent;color:{color};font-weight:700;'
             f'border-bottom:2px solid {color};">{word}</mark>'
         )
-    processed = re.sub(r'\*\*(.+?)\*\*', _replace, _html.escape(text).replace(r'\*\*', '**'))
+    processed = re.sub(r'\*\*(.+?)\*\*', _replace, _h_text(text).replace(r'\*\*', '**'))
     return (
         f'<p data-cb="node" data-key="{_ck(b.get("text"), "text_highlight")}" style="font-size:{_cv_esc(size)};font-weight:{_cv_esc(weight)};color:var(--text,#e2e8f0);'
         f'line-height:1.7;text-align:{_cv_esc(align)};margin:1rem 0;">{processed}</p>'
@@ -12575,15 +12592,15 @@ def _ms_vars(fill: int, weight: int, grade: int, opsz: int) -> str:
 
 def _render_google_icon(b: dict) -> str:
     import html as _h
-    name   = _h.escape(str(b.get("name") or b.get("icon") or "star"))
-    size   = _h.escape(str(b.get("size") or "24px"))
+    name   = _h_text(str(b.get("name") or b.get("icon") or "star"))
+    size   = _h_text(str(b.get("size") or "24px"))
     color  = b.get("color") or b.get("accent") or "currentColor"
     fill   = 1 if b.get("filled") else 0
-    weight = int(b.get("weight") or 400)
+    weight = _whole(b.get("weight") or 400, 400)
     opsz   = int((b.get("size") or "24").replace("px","").strip() or 24)
     style  = b.get("style") or "outlined"
     inline = b.get("inline", True) is not False
-    label  = f'<span style="font-size:0.82rem;color:var(--muted,#6b7280);margin-left:6px;">{_h.escape(str(b["label"]))}</span>' if b.get("label") else ""
+    label  = f'<span style="font-size:0.82rem;color:var(--muted,#6b7280);margin-left:6px;">{_h_text(str(b["label"]))}</span>' if b.get("label") else ""
     css_vars = _ms_vars(fill, weight, 0, opsz)
     icon_span = f'<span class="ms-icon" style="{css_vars};font-size:{size};color:{_cv_esc(color)};" aria-hidden="true">{name}</span>'
     disp = "inline-flex" if inline else "flex"
@@ -12595,16 +12612,16 @@ _RENDERERS["google_icon"] = _render_google_icon
 
 def _render_icon_badge(b: dict) -> str:
     import html as _h
-    name   = _h.escape(str(b.get("name") or b.get("icon") or "star"))
-    size   = int(b.get("icon_size") or 24)
+    name   = _h_text(str(b.get("name") or b.get("icon") or "star"))
+    size   = _whole(b.get("icon_size") or 24, 24)
     bg     = b.get("bg") or b.get("accent") or "var(--a2ui-accent,#4f46e5)"
     color  = b.get("color") or "#fff"
-    pad    = _h.escape(str(b.get("padding") or "12px"))
-    radius = _h.escape(str(b.get("radius") or "50%"))
+    pad    = _h_text(str(b.get("padding") or "12px"))
+    radius = _h_text(str(b.get("radius") or "50%"))
     fill   = 1 if b.get("filled") else 0
-    weight = int(b.get("weight") or 400)
+    weight = _whole(b.get("weight") or 400, 400)
     style  = b.get("style") or "outlined"
-    label  = f'<div style="font-size:0.78rem;color:var(--muted,#6b7280);margin-top:4px;text-align:center;">{_h.escape(str(b["label"]))}</div>' if b.get("label") else ""
+    label  = f'<div style="font-size:0.78rem;color:var(--muted,#6b7280);margin-top:4px;text-align:center;">{_h_text(str(b["label"]))}</div>' if b.get("label") else ""
     css_vars = _ms_vars(fill, weight, 0, size)
     return (
         _ms_font(style)
@@ -12620,16 +12637,16 @@ _RENDERERS["icon_badge"] = _render_icon_badge
 def _render_icon_row(b: dict) -> str:
     import html as _h
     items   = b.get("items") or []
-    size    = int(b.get("icon_size") or 20)
+    size    = _whole(b.get("icon_size") or 20, 20)
     color   = b.get("color") or b.get("accent") or "var(--a2ui-accent,#4f46e5)"
     fill    = 1 if b.get("filled") else 0
     style   = b.get("style") or "outlined"
-    gap     = _h.escape(str(b.get("gap") or "12px"))
+    gap     = _h_text(str(b.get("gap") or "12px"))
     css_base = _ms_vars(fill, 400, 0, size)
     cells = "".join(
         f'<div data-cb="node" data-key="{_cv_esc(str(item.get("name") or item.get("label") or item.get("text") or item.get("icon") or ""))}" style="display:flex;align-items:center;gap:8px;">'
-        + f'<span class="ms-icon" style="{css_base};font-size:{size}px;color:{_cv_esc(item.get("color") or item.get("accent") or color)};flex-shrink:0;" aria-hidden="true">{_h.escape(str(item.get("name") or item.get("icon") or "check"))}</span>'
-        + (f'<span data-cb="label" data-key="{_cv_esc(str(item.get("name") or item.get("label") or item.get("text") or item.get("icon") or ""))}" style="font-size:0.875rem;color:var(--text,#374151);">{_h.escape(str(item.get("label") or item.get("text") or ""))}</span>' if item.get("label") or item.get("text") else "")
+        + f'<span class="ms-icon" style="{css_base};font-size:{size}px;color:{_cv_esc(item.get("color") or item.get("accent") or color)};flex-shrink:0;" aria-hidden="true">{_h_text(str(item.get("name") or item.get("icon") or "check"))}</span>'
+        + (f'<span data-cb="label" data-key="{_cv_esc(str(item.get("name") or item.get("label") or item.get("text") or item.get("icon") or ""))}" style="font-size:0.875rem;color:var(--text,#374151);">{_h_text(str(item.get("label") or item.get("text") or ""))}</span>' if item.get("label") or item.get("text") else "")
         + '</div>'
         for item in items
     )
@@ -12641,21 +12658,21 @@ _RENDERERS["icon_row"] = _render_icon_row
 def _render_icon_feature_grid(b: dict) -> str:
     import html as _h
     items  = b.get("items") or []
-    cols   = int(b.get("cols") or 3)
-    size   = int(b.get("icon_size") or 28)
+    cols   = _whole(b.get("cols") or 3, 3)
+    size   = _whole(b.get("icon_size") or 28, 28)
     fill   = 1 if b.get("filled") else 0
     style  = b.get("style") or "outlined"
     accent = b.get("accent") or "var(--a2ui-accent,#4f46e5)"
     css_base = _ms_vars(fill, 400, 0, size)
     cells = "".join(
         f'<div data-cb="tile" data-key="{_cv_esc(str(item.get("title") or item.get("label") or item.get("name") or ""))}" style="padding:16px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--bg,#fff);">'
-        + f'<span class="ms-icon" style="{css_base};font-size:{size}px;color:{_cv_esc(item.get("color") or item.get("accent") or accent)};display:block;margin-bottom:10px;" aria-hidden="true">{_h.escape(str(item.get("icon") or item.get("name") or "star"))}</span>'
-        + (f'<div data-cb="label" data-key="{_cv_esc(str(item.get("title") or item.get("label") or item.get("name") or ""))}" style="font-size:0.875rem;font-weight:700;color:var(--text,#111827);margin-bottom:4px;">{_h.escape(str(item.get("title") or item.get("label") or ""))}</div>' if item.get("title") or item.get("label") else "")
-        + (f'<div style="font-size:0.8rem;color:var(--muted,#6b7280);line-height:1.5;">{_h.escape(str(item.get("text") or item.get("description") or ""))}</div>' if item.get("text") or item.get("description") else "")
+        + f'<span class="ms-icon" style="{css_base};font-size:{size}px;color:{_cv_esc(item.get("color") or item.get("accent") or accent)};display:block;margin-bottom:10px;" aria-hidden="true">{_h_text(str(item.get("icon") or item.get("name") or "star"))}</span>'
+        + (f'<div data-cb="label" data-key="{_cv_esc(str(item.get("title") or item.get("label") or item.get("name") or ""))}" style="font-size:0.875rem;font-weight:700;color:var(--text,#111827);margin-bottom:4px;">{_h_text(str(item.get("title") or item.get("label") or ""))}</div>' if item.get("title") or item.get("label") else "")
+        + (f'<div style="font-size:0.8rem;color:var(--muted,#6b7280);line-height:1.5;">{_h_text(str(item.get("text") or item.get("description") or ""))}</div>' if item.get("text") or item.get("description") else "")
         + '</div>'
         for item in items
     )
-    title_html = f'<div style="font-size:1rem;font-weight:700;color:var(--text,#111827);margin-bottom:12px;">{_h.escape(str(b["title"]))}</div>' if b.get("title") else ""
+    title_html = f'<div style="font-size:1rem;font-weight:700;color:var(--text,#111827);margin-bottom:12px;">{_h_text(str(b["title"]))}</div>' if b.get("title") else ""
     return (
         _ms_font(style)
         + f'<div style="margin:var(--a2ui-block-gap,1.25rem) 0;">{title_html}'
@@ -12668,7 +12685,7 @@ _RENDERERS["icon_feature_grid"] = _render_icon_feature_grid
 def _render_icon_checklist(b: dict) -> str:
     import html as _h
     items    = b.get("items") or []
-    size     = int(b.get("icon_size") or 20)
+    size     = _whole(b.get("icon_size") or 20, 20)
     accent   = b.get("accent") or "var(--a2ui-accent,#4f46e5)"
     fill     = 1 if b.get("filled", True) else 0
     style    = b.get("style") or "outlined"
@@ -12682,15 +12699,15 @@ def _render_icon_checklist(b: dict) -> str:
             text = item.get("text") or item.get("label") or ""
             icon = item.get("icon") or def_icon
             c    = item.get("color") or item.get("accent") or accent
-            sub  = f'<div style="font-size:0.75rem;color:var(--muted,#9ca3af);margin-top:2px;">{_h.escape(str(item["sublabel"]))}</div>' if item.get("sublabel") else ""
-        _k = _h.escape(text)
+            sub  = f'<div style="font-size:0.75rem;color:var(--muted,#9ca3af);margin-top:2px;">{_h_text(str(item["sublabel"]))}</div>' if item.get("sublabel") else ""
+        _k = _h_text(text)
         rows.append(
             f'<div data-cb="item" data-key="{_k}" style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--border,#f3f4f6);">'
-            + f'<span class="ms-icon" style="{css_base};font-size:{size}px;color:{_cv_esc(c)};flex-shrink:0;margin-top:1px;" aria-hidden="true">{_h.escape(icon)}</span>'
-            + f'<div><div data-cb="label" data-key="{_k}" style="font-size:0.875rem;color:var(--text,#374151);">{_h.escape(text)}</div>{sub}</div>'
+            + f'<span class="ms-icon" style="{css_base};font-size:{size}px;color:{_cv_esc(c)};flex-shrink:0;margin-top:1px;" aria-hidden="true">{_h_text(icon)}</span>'
+            + f'<div><div data-cb="label" data-key="{_k}" style="font-size:0.875rem;color:var(--text,#374151);">{_h_text(text)}</div>{sub}</div>'
             + '</div>'
         )
-    title_html = f'<div style="font-size:0.9rem;font-weight:700;color:var(--text,#111827);margin-bottom:8px;">{_h.escape(str(b["title"]))}</div>' if b.get("title") else ""
+    title_html = f'<div style="font-size:0.9rem;font-weight:700;color:var(--text,#111827);margin-bottom:8px;">{_h_text(str(b["title"]))}</div>' if b.get("title") else ""
     return _ms_font(style) + f'<div style="margin:var(--a2ui-block-gap,1.25rem) 0;">{title_html}{"".join(rows)}</div>'
 
 _RENDERERS["icon_checklist"] = _render_icon_checklist
@@ -12719,7 +12736,7 @@ def _render_metric_delta(b: dict) -> str:
     return f'<div data-cb="node" data-key="{_ck(b.get("label"), "metric_delta")}"' + res[4:]
 
 def _render_review_callout(b: dict) -> str:
-    given, max_r = _num_loose(b.get("rating")), b.get("max_rating",5)
+    given, max_r = _num_loose(b.get("rating")), _whole(b.get("max_rating", 5), 5)
     rating = max(0.0, float(given or 0))
     stars = "" if given is None else "".join(_part_star(rating - i + 1, '#fbbf24', '#e5e7eb', '') if i - 1 < rating < i
                                              else f'<span style="color:{"#fbbf24" if i<=rating else "#e5e7eb"};">★</span>' for i in range(1,max_r+1))
@@ -13267,7 +13284,7 @@ import json as _wa_json
 import hashlib as _wa_hashlib
 
 def _esc(v):
-    return _wa_h.escape(str(v) if v is not None else '')
+    return _h_text(str(v) if v is not None else '')
 
 def _wa_uid(b=None):
     """A DOM-unique id for one block's generated markup.
@@ -13676,7 +13693,7 @@ def _render_before_after(b: dict) -> str:
     before_label = b.get('before_label', 'Before')
     after_label = b.get('after_label', 'After')
     def escape_code(s):
-        return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+        return _text(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
     before_code = escape_code(b.get('before', ''))
     after_code = escape_code(b.get('after', ''))
     caption = (f'<p style="font-size:0.82rem;opacity:0.6;margin-top:8px;text-align:center;">'
@@ -13780,7 +13797,7 @@ def _render_changelog_entry(b: dict) -> str:
         groups.setdefault(t, []).append(txt)
     body = ''
     for t, txts in groups.items():
-        col, lbl = type_map.get(t, ('#6b7280', t.title()))
+        col, lbl = type_map.get(t, ('#6b7280', _text(t).title()))
         body += f'<div style="margin-bottom:8px;"><span style="display:inline-block;padding:1px 8px;border-radius:4px;background:{col}22;color:{_dk(col)};font-size:0.72rem;font-weight:700;text-transform:uppercase;margin-bottom:4px;">{_esc(lbl)}</span>'
         body += '<ul style="margin:0;padding-left:18px;">' + ''.join(f'<li style="font-size:0.85rem;color:#374151;">{_md_inline(txt)}</li>' for txt in txts) + '</ul></div>'
     return (f'<div data-cb="node" data-key="{_ck(b.get("version"), "changelog_entry")}" style="border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);padding:16px 20px;margin:1.2rem 0;">'
@@ -13890,7 +13907,7 @@ _RENDERERS['closing'] = _render_closing2
 def _render_code2(b: dict) -> str:
     lang = b.get('language', 'text')
     content = b.get('content', '')
-    escaped = content.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    escaped = _text(content).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
     return f'<pre><code class="language-{_esc(lang)}">{escaped}</code></pre>'
 
 _RENDERERS['code'] = _render_code2
@@ -13948,7 +13965,7 @@ def _render_code_snippet_pair(b: dict) -> str:
                  ) if False else ''
         tabs += f'<input type="radio" id="s{uid}_{_cv_esc(i)}" name="{uid}" {"checked" if i==0 else ""}>'
         lang = s.get('language', '')
-        code = s.get('code', '').replace('&','&amp;').replace('<','&lt;').replace('>','&gt;')
+        code = _text(s.get('code'), '').replace('&','&amp;').replace('<','&lt;').replace('>','&gt;')
         panels += (f'<div class="p{uid}_{_cv_esc(i)}">'
                    f'<pre style="margin:0;padding:14px;background:#1e1e2e;font-size:0.82rem;overflow-x:auto;">'
                    f'<code class="language-{_esc(lang)}">{code}</code></pre></div>')
@@ -14812,9 +14829,9 @@ _RENDERERS['gradient_text'] = _render_gradient_text
 
 def _render_heading(b: dict) -> str:
     text = b.get('text', '')
-    level = b.get('level', 2)
+    level = _whole(b.get('level'), 2)
     anchor = b.get('anchor', '')
-    tag = f'h{min(max(int(level), 1), 6)}'
+    tag = f'h{min(max(level, 1), 6)}'
     id_attr = f' id="{_esc(anchor)}"' if anchor else ''
     return f'<{tag} data-cb="node" data-key="{_ck(b.get("text"), "heading")}"{id_attr}>{_md_inline(text)}</{tag}>'
 
@@ -15233,7 +15250,7 @@ def _render_log_output(b: dict) -> str:
     # reads b.logs). 2026-09-27.
     content = b.get('logs') or b.get('content') or b.get('text', '')
     title = b.get('title', '')
-    escaped = content.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    escaped = _text(content).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
     title_html = (f'<div style="padding:5px 12px;background:#1a1a2e;border-bottom:1px solid #303050;'
                   f'font-size:0.75rem;color:#7c7caa;font-family:monospace;">{_esc(title)}</div>' if title else '')
     return (f'<div data-cb="node" data-key="{_ck(None, "log_output")}" style="border:1px solid #1a1a2e;border-radius:12px;border-radius:var(--a2ui-radius,12px);overflow:hidden;margin:1rem 0;">'
@@ -16031,8 +16048,8 @@ _RENDERERS['step_list'] = _render_step_list
 
 def _render_subheading(b: dict) -> str:
     text = b.get('text', '')
-    level = b.get('level', 3)
-    tag = f'h{min(max(int(level), 1), 6)}'
+    level = _whole(b.get('level'), 3)
+    tag = f'h{min(max(level, 1), 6)}'
     style = 'margin:1.5rem 0 0.5rem;'
     if b.get('condensed'):
         # Technical/blueprint heading treatment (added 2026-07-24) — a
@@ -18478,7 +18495,7 @@ def _render_figma_embed(b: dict) -> str:
     url = b.get('url', '')
     title = b.get('title', 'Figma Design')
     height = b.get('height', '450px')
-    embed_url = f'https://www.figma.com/embed?embed_host=a2ui&url={_wa_h.escape(url)}' if url else ''
+    embed_url = f'https://www.figma.com/embed?embed_host=a2ui&url={_h_text(url)}' if url else ''
     return (f'<div style="border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);overflow:hidden;margin:1.5rem 0;">'
             f'<div style="padding:7px 12px;background:#f9fafb;border-bottom:1px solid #e5e7eb;'
             f'font-size:0.78rem;color:var(--muted,#5f6368);">🎨 Figma · {_esc(title)}</div>'
@@ -19403,7 +19420,7 @@ def _render_code_diff(atom: dict) -> str:
     label     = atom.get("label", "")
     language  = atom.get("language", "")
     show_ln   = atom.get("show_line_numbers", True)
-    ctx       = int(atom.get("context_lines", 3))
+    ctx       = _whole(atom.get("context_lines", 3), 3)
     old_lines = old_code.splitlines()
     new_lines = new_code.splitlines()
     # Build unified diff with context; fall back to ndiff for small inputs
@@ -19411,7 +19428,7 @@ def _render_code_diff(atom: dict) -> str:
     rows      = []
     old_ln = new_ln = 0
     for line in diff:
-        tag, text = line[:2], _html.escape(line[2:])
+        tag, text = line[:2], _h_text(line[2:])
         if tag == "  ":
             old_ln += 1; new_ln += 1
             ln = f'<span style="min-width:28px;display:inline-block;color:#374151;user-select:none;padding-right:10px;">{new_ln}</span>' if show_ln else ""
@@ -19869,7 +19886,7 @@ def _render_call_mood_board(b: dict) -> str:
     for theme in themes:
         term = theme.get("term", "")
         weight = theme.get("weight", 50)
-        sentiment = theme.get("sentiment", "neutral").lower()
+        sentiment = _text(theme.get("sentiment"), "neutral").lower()
         
         if sentiment in ["positive", "joy"]:
             bg = "rgba(16,185,129,0.1)"
@@ -19933,7 +19950,7 @@ def _render_feedback_prompt(b: dict) -> str:
     stars: classic CSS row-reverse trick; input:checked ~ label fills preceding stars.
     """
     import hashlib
-    fid         = "fp_" + hashlib.md5(b.get("question", "feedback").encode()).hexdigest()[:6]
+    fid         = "fp_" + hashlib.md5(_text(b.get("question"), "feedback").encode()).hexdigest()[:6]
     question    = b.get("question", "Was this helpful?")
     style       = b.get("style", "thumbs")
     placeholder = b.get("placeholder", "")
@@ -20760,7 +20777,7 @@ def _render_api_reference(b: dict) -> str:
     # Example
     example_html = ""
     if example:
-        ex_code = example.get("code", "").replace("<", "&lt;").replace(">", "&gt;")
+        ex_code = _text(example.get("code"), "").replace("<", "&lt;").replace(">", "&gt;")
         ex_lang = example.get("language", "")
         ex_label = example.get("label", "Example")
         example_html = (
@@ -20800,8 +20817,8 @@ _RENDERERS["highlighted_text"] = _render_highlighted_text
 
 
 def _render_xp_bar(b: dict) -> str:
-    current = int(b.get('xp_current', 0))
-    nxt = int(b.get('xp_next', 100))
+    current = _whole(b.get('xp_current', 0), 0)
+    nxt = _whole(b.get('xp_next', 100), 100)
     pct = min(100, round(current / nxt * 100) if nxt else 0)
     accent = b.get('accent', '#4f46e5')
     level = _esc(b.get('level_label', 'Level 1'))
@@ -21477,7 +21494,7 @@ def _ws_badge(app: str, size: int) -> str:
 
 def _render_workspace_logo(b: dict) -> str:
     app = (b.get('app') or b.get('name') or 'drive').lower()
-    size = int(b.get('size', 48))
+    size = _whole(b.get('size', 48), 48)
     label_val = b.get('label', app.capitalize())
     label_html = (f'<span style="font-size:{max(10,size//4)}px;color:var(--muted,#5f6368);margin-top:4px;">'
                   f'{_esc(str(label_val))}</span>') if label_val else ''
@@ -21546,7 +21563,7 @@ _RENDERERS["workspace_logo_grid"] = _render_workspace_logo_grid
 
 def _render_workspace_logo_strip(b: dict) -> str:
     apps = b.get('apps', ['gmail','drive','docs','sheets','slides','meet'])
-    size = int(b.get('size', 40))
+    size = _whole(b.get('size', 40), 40)
     gap = b.get('gap', '24px')
     label = _esc(b.get('title') or b.get('label') or '')
     label_html = f'<div style="font-size:0.75rem;color:var(--muted,#5f6368);margin-bottom:10px;">{label}</div>' if label else ''
@@ -21563,12 +21580,12 @@ def _raf_unless_rm(fn: str) -> str:
 
 def _render_canvas_plexus(b: dict) -> str:
     uid = 'plx' + _wa_uid(b)[:6]
-    count = int(b.get('count', 80))
+    count = _whole(b.get('count', 80), 80)
     colour = b.get('colour', '#4f46e5')
-    max_dist = int(b.get('max_dist', 110))
-    speed = float(b.get('speed', 0.7))
-    dot_size = float(b.get('dot_size', 2.5))
-    h = int(b.get('height', 280))
+    max_dist = _whole(b.get('max_dist', 110), 110)
+    speed = _real(b.get('speed', 0.7), 0.7)
+    dot_size = _real(b.get('dot_size', 2.5), 2.5)
+    h = _whole(b.get('height', 280), 280)
     bg = b.get('bg', '#0a0f1d')
     return (
         f'<div style="width:100%;height:{h}px;background:{_esc(bg)};border-radius:10px;overflow:hidden;position:relative;">'
@@ -23408,7 +23425,7 @@ _RENDERERS["agent_narrator"] = _render_agent_narrator
 def _render_isometric_mesh(b: dict) -> str:
     uid = 'iso' + _wa_uid(b)[:6]
     colour = b.get('colour', '#4f46e5')
-    h = int(b.get('height', 320))
+    h = _whole(b.get('height', 320), 320)
     bg = b.get('bg', '#0d1117')
     label = _esc(b.get('label', ''))
     label_html = (f'<div style="position:absolute;bottom:12px;left:50%;transform:translateX(-50%);'
@@ -23436,7 +23453,7 @@ _RENDERERS["isometric_mesh"] = _render_isometric_mesh
 def _render_badge_showcase(b: dict) -> str:
     title = _esc(b.get('title', 'Achievements'))
     badges = b.get('badges', [])
-    cols = min(int(b.get('columns', 4)), 6)
+    cols = min(_whole(b.get('columns', 4), 4), 6)
     items = ''
     for bg in badges:
         icon = _esc(bg.get('icon', '🏅'))
@@ -23723,7 +23740,7 @@ _RENDERERS["learning_path_selector"] = _render_learning_path_selector
 def _render_module_map(b: dict) -> str:
     title = _esc(b.get('title', 'Course Modules'))
     modules = b.get('modules', [])
-    cols = min(int(b.get('columns', 3)), 4)
+    cols = min(_whole(b.get('columns', 3), 3), 4)
     cards = ''
     for i, m in enumerate(modules):
         accent = m.get('accent', '#4f46e5')
@@ -24854,7 +24871,7 @@ _RENDERERS["drive_file_card"] = _render_drive_file_card
 
 def _render_drive_file_list(b: dict) -> str:
     folder_id = _esc(b.get('folder_id', ''))
-    max_r = int(b.get('max_results', 10))
+    max_r = _whole(b.get('max_results', 10), 10)
     note = ('Folder ID: ' + folder_id) if folder_id else 'No folder_id set'
     return ('<div data-cb="node" data-key="' f'{_ck(b.get("folder_id"), "drive_file_list")}' '" style="margin:1rem 0;padding:14px 18px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);'
             'background:#fafafa;background:var(--a2ui-surface-muted,#fafafa);">'
@@ -24922,7 +24939,7 @@ def _render_drive_storage_usage(b: dict) -> str:
     label = _esc(b.get('label', 'Drive Storage'))
     accent = _esc(b.get('accent', '#4f46e5'))
     used = float(b.get('used_gb', 0))
-    total = float(b.get('total_gb', 15))
+    total = _real(b.get('total_gb', 15), 15)
     pct = min(100, round(used / total * 100)) if total else 0
     color = '#ef4444' if pct > 85 else '#f59e0b' if pct > 65 else accent
     return ('<div data-cb="node" data-key="' f'{_ck(b.get("label"), "drive_storage_usage")}' '" style="margin:1rem 0;padding:16px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);background:#ffffff;background:var(--a2ui-surface,#ffffff);">'
@@ -24970,7 +24987,7 @@ _RENDERERS["gmail_inbox"] = _render_gmail_inbox
 
 def _render_gmail_summary(b: dict) -> str:
     query = _esc(b.get('query', ''))
-    max_r = int(b.get('max_results', 5))
+    max_r = _whole(b.get('max_results', 5), 5)
     return ('<div data-cb="node" data-key="' f'{_ck(b.get("query"), "gmail_summary")}' '" style="margin:1rem 0;padding:14px 18px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);'
             'background:#fafafa;background:var(--a2ui-surface-muted,#fafafa);">'
             '<div style="font-size:0.82rem;color:#374151;">'
@@ -25198,9 +25215,9 @@ _RENDERERS["multi_doc_ai_brief"] = _render_multi_doc_ai_brief
 
 def _render_ai_build_trace(b: dict) -> str:
     model = b.get('model', '')
-    prompt_tok = int(b.get('prompt_tokens', 0))
-    think_tok = int(b.get('thinking_tokens', 0))
-    output_tok = int(b.get('output_tokens', 0))
+    prompt_tok = _whole(b.get('prompt_tokens', 0), 0)
+    think_tok = _whole(b.get('thinking_tokens', 0), 0)
+    output_tok = _whole(b.get('output_tokens', 0), 0)
     total_tok = int(b.get('total_tokens', prompt_tok + think_tok + output_tok))
     stats = [
         ('Model', model),
@@ -25289,7 +25306,7 @@ _RENDERERS["adsb_feed"] = _render_adsb_feed
 
 def _render_calendar_today(b: dict) -> str:
     title = _esc(b.get('title', "Today's Calendar"))
-    max_r = int(b.get('max_results', 5))
+    max_r = _whole(b.get('max_results', 5), 5)
     k = _esc(str(b['title'])) if b.get('title') else 'calendar_today'
     return ('<div data-cb="node" data-key="' + k + '" style="margin:1rem 0;padding:16px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);background:#ffffff;background:var(--a2ui-surface,#ffffff);">'
             '<div style="font-weight:700;font-size:0.875rem;color:#111827;margin-bottom:10px;">'
@@ -25300,7 +25317,7 @@ _RENDERERS["calendar_today"] = _render_calendar_today
 
 
 def _render_calendar_upcoming(b: dict) -> str:
-    max_r = int(b.get('max_results', 5))
+    max_r = _whole(b.get('max_results', 5), 5)
     return ('<div data-cb="node" data-key="' f'{_ck(None, "calendar_upcoming")}' '" style="margin:1rem 0;padding:16px;border:1px solid #eaeaea;border:1px solid var(--asw-border,#eaeaea);border-radius:12px;border-radius:var(--a2ui-radius,12px);background:#ffffff;background:var(--a2ui-surface,#ffffff);">'
             '<div style="font-weight:700;font-size:0.875rem;color:#111827;margin-bottom:10px;">📅 Upcoming Events</div>'
             '<div style="color:var(--muted,#5f6368);font-size:0.82rem;font-style:italic;">'
@@ -25365,7 +25382,7 @@ _RENDERERS["glowing_stat"] = _render_glowing_stat
 def _render_glass_card(b: dict) -> str:
     content = b.get('content', '')
     title = _esc(b.get('title', ''))
-    blur = int(b.get('blur', 18))
+    blur = _whole(b.get('blur', 18), 18)
     bg = _esc(b.get('bg', 'rgba(255,255,255,0.05)'))
     border = _esc(b.get('border', 'rgba(255,255,255,0.1)'))
     padding = _esc(b.get('padding', '28px'))
@@ -25384,7 +25401,7 @@ def _render_gradient_border_card(b: dict) -> str:
     title = _esc(b.get('title', ''))
     colours = [c for c in (b.get('colours') or []) if isinstance(c, str) and _gd_css(c)] or ['#4f46e5', '#8b5cf6', '#ec4899', '#f59e0b']
     bg = _esc(b.get('bg', '#0c0e1a'))
-    angle = int(b.get('angle', 135))
+    angle = _whole(b.get('angle', 135), 135)
     padding = _esc(b.get('padding', '24px'))
     radius = _esc(b.get('radius', '14px'))
     grad = 'linear-gradient(' + str(angle) + 'deg,' + ','.join(_esc(c) for c in colours) + ')'
@@ -25402,8 +25419,8 @@ def _render_floating_orbs(b: dict) -> str:
         {'colour': '#8b5cf6', 'size': 350, 'x': 75, 'y': 55},
         {'colour': '#ec4899', 'size': 280, 'x': 45, 'y': 85},
     ])
-    blur = int(b.get('blur', 80))
-    opacity = float(b.get('opacity', 0.22))
+    blur = _whole(b.get('blur', 80), 80)
+    opacity = _real(b.get('opacity', 0.22), 0.22)
     animate = b.get('animate', True)
     import hashlib
     uid = 'orb' + hashlib.md5(str(orbs).encode()).hexdigest()[:5]
@@ -25414,7 +25431,7 @@ def _render_floating_orbs(b: dict) -> str:
           ) if animate else ''
     orb_divs = ''
     for i, o in enumerate(orbs):
-        sz = int(o.get('size', 300))
+        sz = _whole(o.get('size', 300), 300)
         col = _esc(o.get('colour', o.get('color', '#4f46e5')))
         dur = f'{7 + i * 2.3:.1f}s'
         dly = f'{i * 1.8:.1f}s'
@@ -25433,7 +25450,7 @@ _RENDERERS["floating_orbs"] = _render_floating_orbs
 def _render_dark_divider(b: dict) -> str:
     colour = _esc(b.get('colour', b.get('color', '#4f46e5')))
     margin = _esc(b.get('margin', '32px'))
-    height = int(b.get('height', 1))
+    height = _whole(b.get('height', 1), 1)
     return ('<div style="height:' + str(height) + 'px;margin:' + margin + ' 0;'
             'background:linear-gradient(90deg,transparent 0%,' + colour + ' 30%,' + colour
             + ' 70%,transparent 100%);opacity:0.4;border-radius:99px;"></div>')
@@ -25442,7 +25459,7 @@ _RENDERERS["dark_divider"] = _render_dark_divider
 
 def _render_dark_feature_grid(b: dict) -> str:
     features = b.get('features', [])
-    cols = int(b.get('columns', 3))
+    cols = _whole(b.get('columns', 3), 3)
     accent = _esc(b.get('accent', '#4f46e5'))
     cards = ''
     for f in features:
@@ -25468,7 +25485,7 @@ def _render_neon_text(b: dict) -> str:
     text = _esc(b.get('text', 'Neon'))
     colour = _esc(b.get('colour', b.get('color', '#a78bfa')))
     size = _esc(b.get('size', '2rem'))
-    weight = int(b.get('weight', 800))
+    weight = _whole(b.get('weight', 800), 800)
     align = _esc(b.get('align', 'center'))
     flicker = b.get('flicker', False)
     import hashlib
@@ -25582,7 +25599,7 @@ def _render_pattern_background(b: dict) -> str:
     text = _md_inline(b.get('text', ''))
     color = _esc(b.get('color', '#4f46e5'))
     bg = _esc(b.get('bg', '#0f172a'))
-    size = int(b.get('size', 24))
+    size = _whole(b.get('size', 24), 24)
     return ('<div style="margin:1rem 0;padding:32px 28px;border-radius:12px;border-radius:var(--a2ui-radius,12px);background:' + bg + ';'
             'background-image:radial-gradient(' + color + '22 1px,transparent 1px);'
             'background-size:' + str(size) + 'px ' + str(size) + 'px;">'
@@ -25659,7 +25676,7 @@ def _render_big_reveal(b: dict) -> str:
     sub = _esc(b.get('sub', ''))
     color = _esc(b.get('color', '#4f46e5'))
     size = _esc(b.get('size', 'clamp(2.5rem,8vw,5rem)'))
-    delay = float(b.get('delay', 0))
+    delay = _real(b.get('delay', 0), 0)
     import hashlib
     uid = 'br' + hashlib.md5(text.encode()).hexdigest()[:5]
     dly = f'{delay:.2f}s'
@@ -25721,7 +25738,7 @@ def _render_text_reveal_mask(b: dict) -> str:
     text = _esc(b.get('text', ''))
     size = _esc(b.get('size', '2rem'))
     color = _esc(b.get('color', '#4f46e5'))
-    delay = float(b.get('delay', 0))
+    delay = _real(b.get('delay', 0), 0)
     import hashlib
     uid = 'trm' + hashlib.md5(text.encode()).hexdigest()[:5]
     dly = f'{delay:.2f}s'
@@ -25739,7 +25756,7 @@ _RENDERERS["text_reveal_mask"] = _render_text_reveal_mask
 def _render_highlight_sweep(b: dict) -> str:
     text = _esc(b.get('text', ''))
     color = _esc(b.get('color', '#4f46e5'))
-    delay = float(b.get('delay', 0))
+    delay = _real(b.get('delay', 0), 0)
     size = _esc(b.get('size', '1.5rem'))
     import hashlib
     uid = 'hs' + hashlib.md5(text.encode()).hexdigest()[:5]
@@ -25787,12 +25804,12 @@ def _render_kinetic_headline(b: dict) -> str:
     text = _esc(b.get('text', ''))
     size = _esc(b.get('size', 'clamp(2rem,5vw,3.5rem)'))
     color = _esc(b.get('color', b.get('colour', '#4f46e5')))
-    stagger = float(b.get('stagger', 0.05))
+    stagger = _real(b.get('stagger', 0.05), 0.05)
     style = b.get('style', 'fade-up')
     import hashlib
     uid = 'kh' + hashlib.md5(text.encode()).hexdigest()[:5]
     raw = b.get('text', '')
-    words = raw.split()
+    words = _text(raw).split()
     kf = '@keyframes ' + uid + 'u{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}'
     spans = ''
     for i, w in enumerate(words):
@@ -25864,7 +25881,7 @@ _RENDERERS["magnetic_button"] = _render_magnetic_button
 
 def _render_scroll_progress(b: dict) -> str:
     color = _esc(b.get('color', '#4f46e5'))
-    height = int(b.get('height', 4))
+    height = _whole(b.get('height', 4), 4)
     return ('<div id="a2ui-scroll-prog" style="position:fixed;top:0;left:0;height:' + str(height)
             + 'px;background:' + color + ';width:0%;z-index:9999;transition:width 0.1s;">'
             '</div>'
@@ -25882,7 +25899,7 @@ _RENDERERS["scroll_progress"] = _render_scroll_progress
 def _render_scroll_trigger(b: dict) -> str:
     text = _md_inline(b.get('text', ''))
     title = _esc(b.get('title', ''))
-    delay = float(b.get('delay', 0))
+    delay = _real(b.get('delay', 0), 0)
     direction = b.get('direction', 'up')
     import hashlib
     uid = 'st' + hashlib.md5((text + title).encode()).hexdigest()[:5]
@@ -25958,11 +25975,11 @@ _RENDERERS["deadline_ticker"] = _render_deadline_ticker
 def _render_live_metric(b: dict) -> str:
     start = float(b.get('start', 0))
     value = float(b.get('value', 100))
-    duration = int(b.get('duration', 1800))
+    duration = _whole(b.get('duration', 1800), 1800)
     prefix = _esc(b.get('prefix', ''))
     suffix = _esc(b.get('suffix', ''))
     label = _esc(b.get('label', ''))
-    decimals = int(b.get('decimals', 0))
+    decimals = _whole(b.get('decimals', 0), 0)
     import hashlib
     uid = 'lm' + hashlib.md5(str(value).encode()).hexdigest()[:5]
     return ('<div style="text-align:center;padding:28px 20px;">'
@@ -27564,8 +27581,8 @@ _RENDERERS["geo_mercator_radar"] = _render_geo_mercator_radar
 def _render_geo_contour_waves(b: dict) -> str:
     title = _esc(b.get('title', ''))
     color = _esc(b.get('color', '#4f46e5'))
-    height = int(b.get('height', 280))
-    intensity = float(b.get('intensity', 1.0))
+    height = _whole(b.get('height', 280), 280)
+    intensity = _real(b.get('intensity', 1.0), 1.0)
     import hashlib
     uid = 'gcw' + hashlib.md5(title.encode()).hexdigest()[:5]
     return ('<div style="position:relative;">'
@@ -27950,7 +27967,7 @@ def _render_schema_qr(b: dict) -> str:
     url = b.get('url', '')
     label = _esc(b.get('label', ''))
     sub = _esc(b.get('sub', ''))
-    size = int(b.get('size', 220))
+    size = _whole(b.get('size', 220), 220)
     is_interactive = bool(b.get('is_interactive', False))
     uid = f"{abs(_wa_shash((url, label, sub, size))) % 100000:05x}"
 
@@ -28794,7 +28811,7 @@ def _render_stack_layer(b: dict, _node: bool = True) -> str:
     # columns — the "this level applies to everything" band, e.g. one shared
     # observation under a two-system comparison — spans the full width and stays
     # aligned with the column headers, instead of hiding under column one.
-    span = int(b.get('_columns') or 0) or len(cells)
+    span = _whole(b.get('_columns') or 0, 0) or len(cells)
     span = max(span, len(cells))
     stretch = len(cells) == 1 and span > 1
     # Injected alongside `_columns`. Repeats are pointless with one column, and
@@ -29575,9 +29592,9 @@ def _render_icon_liftoff(b: dict) -> str:
     surface to see it move at all -- a static chromium screenshot captures
     one frozen frame, not the motion)."""
     import hashlib
-    size = int(b.get('size', 64))
+    size = _whole(b.get('size', 64), 64)
     lane = b.get('lane', 'right')
-    duration = float(b.get('duration_s', 4))
+    duration = _real(b.get('duration_s', 4), 4)
     loop = b.get('loop', True)
     fade = b.get('fade_edges', True)
     app = (b.get('app') or 'chat').lower()
@@ -29711,12 +29728,18 @@ def _shade_hex(hex_colour: str, percent: float) -> str:
     return "#%02x%02x%02x" % (r, g, bl)
 
 
+def _over_nought(v):
+    """A length: a figure over nought, else 1. Twin of _overNought in atoms_charts.gs."""
+    f = _num_loose(v)
+    return f if f is not None and f > 0 else 1.0
+
+
 def _render_masonry_elevation(b: dict) -> str:
-    width_mm = float(b.get("width_mm") or 1)
-    height_mm = float(b.get("height_mm") or 1)
-    unit_l_mm = float(b.get("unit_l_mm") or 1)
-    course_h_mm = float(b.get("course_h_mm") or 1)
-    courses = max(1, int(b.get("courses") or 1))
+    width_mm = _over_nought(b.get("width_mm"))
+    height_mm = _over_nought(b.get("height_mm"))
+    unit_l_mm = _over_nought(b.get("unit_l_mm"))
+    course_h_mm = _over_nought(b.get("course_h_mm"))
+    courses = max(1, _whole(b.get("courses"), 1))
     pattern = "stack" if b.get("pattern") == "stack" else "running"
     colour = b.get("colour") or "#8d9499"
     label = b.get("label") or ""
@@ -29756,7 +29779,7 @@ def _render_masonry_elevation(b: dict) -> str:
         offset = (unit_px / 2) if (pattern == "running" and c % 2) else 0.0
         x = x0 - offset
         block_idx = 0
-        while x < x0 + wall_w - 0.5:
+        while unit_px > 1 and x < x0 + wall_w - 0.5:  # a unit of a pixel or less has no room to be drawn
             bx = max(x, x0)
             bw = min(x + unit_px, x0 + wall_w) - bx - gap
             if bw > 1:
@@ -30722,8 +30745,8 @@ def _render_wall_elevation(b: dict) -> str:
     pattern = b.get('pattern') or 'running'
     if pattern not in WALL_PATTERN_LABEL:
         pattern = 'running'
-    height_m = float(b.get('height_m', 2.0))
-    width_m = float(b.get('width_m', 3.0))
+    height_m = _real(b.get('height_m', 2.0), 2.0)
+    width_m = _real(b.get('width_m', 3.0), 3.0)
     load_bearing = bool(b.get('load_bearing', False))
     include_dpc = bool(b.get('include_dpc', False))
     builders = b.get('builders', 2)
@@ -31429,6 +31452,25 @@ def _safe_num(v, dflt):
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return v
     return v if isinstance(v, str) and re.fullmatch(r'[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?', v) else dflt
+
+
+def _whole(v, dflt):
+    """A whole number from a payload field, cut as int() cuts it; anything that is not a number gives dflt."""
+    if isinstance(v, int):
+        return int(v)
+    f = _num_loose(v)
+    return dflt if f is None else int(f)
+
+
+def _real(v, dflt):
+    """float() of a payload field; anything that is not a number gives dflt."""
+    f = _num_loose(int(v) if isinstance(v, bool) else v)
+    return dflt if f is None else f
+
+
+def _text(v, dflt=''):
+    """Text from a payload field: a number is written out; anything else that is not text gives dflt."""
+    return v if isinstance(v, str) else str(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else dflt
 
 
 def _css_str(v):

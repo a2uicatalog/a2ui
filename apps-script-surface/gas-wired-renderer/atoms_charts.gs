@@ -403,11 +403,13 @@ _RENDERERS['data_table_sortable'] = function(b) {
 // width_mm/height_mm should be the ACTUAL built dimensions (rounded up to a
 // whole number of courses/units), not the raw requested ones, or the last
 // partial row silently clips.
+// a length: a figure over nought, else 1
+function _overNought(v) { var f = parseFloat(v); return f > 0 && isFinite(f) ? f : 1; }
 _RENDERERS['masonry_elevation'] = function(b) {
-  var widthMm    = parseFloat(b.width_mm) || 1;
-  var heightMm   = parseFloat(b.height_mm) || 1;
-  var unitLMm    = parseFloat(b.unit_l_mm) || 1;
-  var courseHMm  = parseFloat(b.course_h_mm) || 1;
+  var widthMm    = _overNought(b.width_mm);
+  var heightMm   = _overNought(b.height_mm);
+  var unitLMm    = _overNought(b.unit_l_mm);
+  var courseHMm  = _overNought(b.course_h_mm);
   var courses    = Math.max(1, parseInt(b.courses, 10) || 1);
   var perCourse  = Math.max(1, parseInt(b.per_course, 10) || 1); // not used in the draw loop (width/unit_l already bound it) — kept for callers that want it echoed/validated
   var pattern    = b.pattern === 'stack' ? 'stack' : 'running';
@@ -450,7 +452,7 @@ _RENDERERS['masonry_elevation'] = function(b) {
     var offset = (pattern === 'running' && c % 2) ? unitPx / 2 : 0.0;
     var x = x0 - offset;
     var blockIdx = 0;
-    while (x < x0 + wallW - 0.5) {
+    while (unitPx > 1 && x < x0 + wallW - 0.5) { // a unit of a pixel or less has no room to be drawn
       var bx = Math.max(x, x0);
       var bw = Math.min(x + unitPx, x0 + wallW) - bx - gap;
       if (bw > 1) {
