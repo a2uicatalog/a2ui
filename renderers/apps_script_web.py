@@ -63,15 +63,17 @@ def render_fragment(blocks: List[Dict[str, Any]]) -> str:
     parts = []
     for block in blocks:
         btype = block.get("component") or block.get("type")
-        fn = _RENDERERS.get(btype)
-        if fn:
-            parts.append(fn(block))
-        else:
-            wa_fn = _wa._RENDERERS.get(btype)
-            if wa_fn:
+        fn, wa_fn = _RENDERERS.get(btype), _wa._RENDERERS.get(btype)
+        try:
+            if fn:
+                parts.append(fn(_wa._gd_clean(block, "")))  # colours, addresses and ids are checked as in web_article
+            elif wa_fn:
                 parts.append(_force_target_top(wa_fn(block)))
             else:
-                parts.append(f'<!-- a2ui: unknown atom "{btype}" -->')
+                parts.append(f'<!-- a2ui: unknown atom "{_esc(btype)}" -->')
+        except Exception as err:      # noqa: BLE001 - one part that cannot be drawn must not take the page with it
+            _wa._LOG.warning("%s could not be drawn: %r", btype, err)
+            parts.append(_wa._not_drawn(btype, err))
     return "\n\n".join(parts)
 
 
@@ -252,14 +254,14 @@ _BASE_CSS = """
 def _page_wrapper(content: str, title: str = "", theme: str = "light", sidebar: bool = False) -> str:
     theme_css = _DARK_CSS if theme == "dark" else _LIGHT_CSS
     sidebar_cls = " sidebar" if sidebar else ""
-    title_html = f"<h1>{title}</h1>\n" if title else ""
+    title_html = f"<h1>{_esc(title)}</h1>\n" if title else ""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <base target="_top">
-  <title>{title or "A2UI Page"}</title>
+  <title>{_esc(title) or "A2UI Page"}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Google+Sans+Mono&display=swap" rel="stylesheet">
   <style>
@@ -286,16 +288,16 @@ def _render_quiz_question(b: dict) -> str:
 
     opts_html = ""
     for i, opt in enumerate(options):
-        opts_html += f'<div class="asw-quiz-opt" id="{uid}-opt-{i}" data-idx="{i}">{opt}</div>\n'
+        opts_html += f'<div class="asw-quiz-opt" id="{uid}-opt-{i}" data-idx="{i}">{_esc(opt)}</div>\n'
 
     explain_html = (
-        f'<div class="asw-quiz-explain" id="{uid}-explain">{explanation}</div>'
+        f'<div class="asw-quiz-explain" id="{uid}-explain">{_esc(explanation)}</div>'
         if explanation else ""
     )
 
     script = f"""<script>
 (function(){{
-  var correct={correct};
+  var correct={_wa._safe_num(correct, 0)};
   var opts=document.querySelectorAll('#{uid}-opts .asw-quiz-opt');
   opts.forEach(function(el){{
     el.addEventListener('click',function(){{
@@ -313,7 +315,7 @@ def _render_quiz_question(b: dict) -> str:
     return (
         f'<div class="asw-quiz">'
         f'<div class="asw-quiz-label">Question</div>'
-        f'<div class="asw-quiz-q">{question}</div>'
+        f'<div class="asw-quiz-q">{_esc(question)}</div>'
         f'<div class="asw-quiz-opts" id="{uid}-opts">{opts_html}</div>'
         f'{explain_html}'
         f'</div>'
@@ -333,14 +335,14 @@ def _render_fill_in_blank(b: dict) -> str:
         nonlocal blank_count
         i = blank_count; blank_count += 1
         return f'<input class="asw-fib-input" id="{uid}-inp-{i}" data-idx="{i}" placeholder="…" autocomplete="off">'
-    html_template = re.sub(r'\{blank\}', replace_blank, template)
+    html_template = re.sub(r'\{blank\}', replace_blank, _esc(template))
 
     hint_html = (
-        f'<p style="margin-top:8px;font-size:0.8rem;color:var(--muted)">💡 {hint}</p>'
+        f'<p style="margin-top:8px;font-size:0.8rem;color:var(--muted)">💡 {_esc(hint)}</p>'
         if hint else ""
     )
 
-    ans_json = str(answers).replace("'", '"')
+    ans_json = _wa._js_json(answers, ensure_ascii=False)
     flag = "false" if case_sens else "true"
 
     script = f"""<script>
@@ -403,11 +405,11 @@ def _render_match_exercise(b: dict) -> str:
         rights_reordered = rights
 
     lefts_html  = "".join(
-        f'<div class="asw-match-item" id="{uid}-l-{i}" data-side="left" data-idx="{i}">{t}</div>\n'
+        f'<div class="asw-match-item" id="{uid}-l-{i}" data-side="left" data-idx="{i}">{_esc(t)}</div>\n'
         for i, t in enumerate(lefts)
     )
     rights_html = "".join(
-        f'<div class="asw-match-item" id="{uid}-r-{i}" data-side="right" data-idx="{i}">{d}</div>\n'
+        f'<div class="asw-match-item" id="{uid}-r-{i}" data-side="right" data-idx="{i}">{_esc(d)}</div>\n'
         for i, d in enumerate(rights_reordered)
     )
 
@@ -468,22 +470,22 @@ def _render_match_exercise(b: dict) -> str:
 def _render_hint_reveal(b: dict) -> str:
     hint   = b.get("hint", "")
     label  = b.get("label", "Show hint")
-    accent = b.get("accent", "#1a73e8")
+    accent = _css(b.get("accent"), "#1a73e8")
     return (
         f'<details class="asw-hint" style="border-left-color:{accent}">'
-        f'<summary style="color:{accent}">{label}</summary>'
-        f'<div class="asw-hint-body">{hint}</div>'
+        f'<summary style="color:{accent}">{_esc(label)}</summary>'
+        f'<div class="asw-hint-body">{_esc(hint)}</div>'
         f'</details>'
     )
 
 
 def _render_achievement_badge(b: dict) -> str:
-    title      = b.get("title", "Achievement")
-    desc       = b.get("description", "")
-    icon       = b.get("icon", "🏆")
+    title      = _esc(b.get("title", "Achievement"))
+    desc       = _esc(b.get("description", ""))
+    icon       = _esc(b.get("icon", "🏆"))
     locked     = b.get("locked", False)
-    unlocked_at = b.get("unlocked_at", "")
-    color      = b.get("color", "#fbbc04")
+    unlocked_at = _esc(b.get("unlocked_at", ""))
+    color      = _css(b.get("color"), "#fbbc04")
     size       = b.get("size", "card")
 
     locked_cls = " locked" if locked else ""
@@ -510,13 +512,13 @@ def _render_achievement_badge(b: dict) -> str:
 
 
 def _render_score_summary(b: dict) -> str:
-    correct        = b.get("correct", 0)
-    total          = b.get("total", 1)
-    time_taken     = b.get("time_taken", "")
-    pass_threshold = b.get("pass_threshold", 60)
-    retry_label    = b.get("retry_label", "")
-    continue_label = b.get("continue_label", "")
-    continue_url   = b.get("continue_url", "#")
+    correct        = _fig(b.get("correct"), 0)
+    total          = _fig(b.get("total"), 1)
+    time_taken     = _esc(b.get("time_taken", ""))
+    pass_threshold = _fig(b.get("pass_threshold"), 60)
+    retry_label    = _esc(b.get("retry_label", ""))
+    continue_label = _esc(b.get("continue_label", ""))
+    continue_url   = _url(b.get("continue_url", "#"))
 
     pct = round(correct / total * 100) if total else 0
     passed = pct >= pass_threshold
@@ -548,10 +550,10 @@ def _render_score_summary(b: dict) -> str:
 
 
 def _render_xp_bar(b: dict) -> str:
-    level_label = b.get("level_label", "Level 1")
-    xp_current  = b.get("xp_current", 0)
-    xp_next     = b.get("xp_next", 100)
-    accent      = b.get("accent", "#1a73e8")
+    level_label = _esc(b.get("level_label", "Level 1"))
+    xp_current  = _fig(b.get("xp_current"), 0)
+    xp_next     = _fig(b.get("xp_next"), 100)
+    accent      = _css(b.get("accent"), "#1a73e8")
 
     pct = min(100, round(xp_current / xp_next * 100)) if xp_next else 100
     return (
@@ -566,12 +568,12 @@ def _render_xp_bar(b: dict) -> str:
 
 
 def _render_lesson_nav(b: dict) -> str:
-    module_label    = b.get("module_label", "")
-    current_title   = b.get("current_title", "")
-    prev_title      = b.get("prev_title", "")
-    prev_url        = b.get("prev_url", "")
-    next_title      = b.get("next_title", "")
-    next_url        = b.get("next_url", "")
+    module_label    = _esc(b.get("module_label", ""))
+    current_title   = _esc(b.get("current_title", ""))
+    prev_title      = _esc(b.get("prev_title", ""))
+    prev_url        = _url(b.get("prev_url", ""))
+    next_title      = _esc(b.get("next_title", ""))
+    next_url        = _url(b.get("next_url", ""))
     show_completion = b.get("show_completion", False)
 
     prev_html = (
@@ -592,7 +594,7 @@ def _render_lesson_nav(b: dict) -> str:
 
     completion_html = (
         f'<label class="asw-complete-row">'
-        f'<input type="checkbox" onchange="localStorage.setItem(\'complete-{current_title}\',this.checked)">'
+        f'<input type="checkbox" onchange="localStorage.setItem(\'complete-{_esc(_wa._js_str(b.get("current_title", "")))}\',this.checked)">'
         f'Mark as complete'
         f'</label>'
     ) if show_completion else ""
@@ -613,21 +615,21 @@ def _render_lesson_nav(b: dict) -> str:
 def _render_course_progress_card(b: dict) -> str:
     course_title = b.get("course_title", "Course Progress")
     modules      = b.get("modules", [])
-    accent       = b.get("accent", "#1a73e8")
+    accent       = _css(b.get("accent"), "#1a73e8")
 
-    total_lessons = sum(m.get("lessons_total", 1) for m in modules)
-    total_done    = sum(m.get("lessons_done", 0) for m in modules)
+    total_lessons = sum(_fig(m.get("lessons_total"), 1) for m in modules)
+    total_done    = sum(_fig(m.get("lessons_done"), 0) for m in modules)
     overall_pct   = round(total_done / total_lessons * 100) if total_lessons else 0
 
     mods_html = ""
     for m in modules:
-        lt   = m.get("lessons_total", 1)
-        ld   = m.get("lessons_done", 0)
+        lt   = _fig(m.get("lessons_total"), 1)
+        ld   = _fig(m.get("lessons_done"), 0)
         pct  = round(ld / lt * 100) if lt else 0
         mods_html += (
             f'<div class="asw-course-module">'
             f'<div class="asw-course-mod-row">'
-            f'<span class="asw-course-mod-name">{m.get("title","")}</span>'
+            f'<span class="asw-course-mod-name">{_esc(m.get("title",""))}</span>'
             f'<span class="asw-course-mod-pct">{ld}/{lt}</span>'
             f'</div>'
             f'<div class="asw-course-bar-track">'
@@ -639,7 +641,7 @@ def _render_course_progress_card(b: dict) -> str:
     return (
         f'<div class="asw-course-card">'
         f'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">'
-        f'<div class="asw-course-title">{course_title}</div>'
+        f'<div class="asw-course-title">{_esc(course_title)}</div>'
         f'<div style="font-family:var(--mono);font-size:1.1rem;font-weight:700;color:{accent}">{overall_pct}%</div>'
         f'</div>'
         f'{mods_html}'
@@ -650,10 +652,10 @@ def _render_course_progress_card(b: dict) -> str:
 def _render_highlighted_text(b: dict) -> str:
     text             = b.get("text", "")
     annotation       = b.get("annotation", "")
-    color            = b.get("color", "#fef08a")
-    data_note = f' data-note="{annotation}"' if annotation else ""
+    color            = _css(b.get("color"), "#fef08a")
+    data_note = f' data-note="{_esc(annotation)}"' if annotation else ""
     return (
-        f'<mark class="asw-highlight" style="background:{color}"{data_note}>{text}</mark>'
+        f'<mark class="asw-highlight" style="background:{color}"{data_note}>{_esc(text)}</mark>'
     )
 
 
@@ -665,13 +667,34 @@ def _esc(val: Any) -> str:
     return html.escape(str(val))
 
 
+def _css(v: Any, dflt: str) -> str:
+    """A colour or length for a style; anything else gives dflt."""
+    return _esc(_wa._safe_css(v, dflt))
+
+
+def _fig(v: Any, dflt):
+    """A figure to count with; anything that is not a number gives dflt."""
+    n = _wa._num_loose(v)
+    return dflt if n is None else v if isinstance(v, (int, float)) else int(n) if n == int(n) else n
+
+
+def _level(v: Any, dflt: int) -> int:
+    """A heading level, 1 to 6."""
+    return min(6, max(1, int(_fig(v, dflt))))
+
+
+def _url(v: Any) -> str:
+    """An address for a link; one that is not a web, mail or phone address gives '#'."""
+    return _esc(_wa._safe_href(v) or ("#" if v else ""))
+
+
 def _markdown_to_html(md: str) -> str:
     if not md:
         return ""
     res = _esc(md)
     res = re.sub(r'\*\*(.*?)\*\*', r'<strong>\1</strong>', res)
     res = re.sub(r'\*(.*?)\*', r'<em>\1</em>', res)
-    res = re.sub(r'\[(.*?)\]\((.*?)\)', r'<a href="\2" target="_top">\1</a>', res)
+    res = re.sub(r'\[(.*?)\]\((.*?)\)', lambda m: f'<a href="{_url(html.unescape(m.group(2)))}" target="_top">{m.group(1)}</a>', res)
     return res
 
 
@@ -688,12 +711,12 @@ def _render_text_block(b: dict) -> str:
 
 
 def _render_heading(b: dict) -> str:
-    level = b.get("level", 2)
+    level = _level(b.get("level"), 2)
     return f'<h{level} class="asw-heading">{_esc(b.get("text"))}</h{level}>'
 
 
 def _render_subheading(b: dict) -> str:
-    level = b.get("level", 3)
+    level = _level(b.get("level"), 3)
     return f'<h{level} class="asw-subheading">{_esc(b.get("text"))}</h{level}>'
 
 
@@ -707,13 +730,13 @@ def _render_divider(b: dict) -> str:
 
 
 def _render_spacer(b: dict) -> str:
-    height = b.get("height", 20)
+    height = _wa._safe_num(b.get("height"), 20)
     return f'<div class="asw-spacer" style="height:{height}px;"></div>'
 
 
 def _render_callout(b: dict) -> str:
-    icon = b.get("icon", "💡")
-    color = b.get("color", "var(--accent)")
+    icon = _esc(b.get("icon", "💡"))
+    color = _css(b.get("color"), "var(--accent)")
     return f'<div class="asw-callout" style="border-left-color:{color};"><span class="asw-callout-icon">{icon}</span><div class="asw-callout-content">{_markdown_to_html(b.get("text"))}</div></div>'
 
 
@@ -721,7 +744,7 @@ def _render_alert_banner(b: dict) -> str:
     variant = b.get("variant", "info")
     icons = {"info": "ℹ️", "success": "✅", "warning": "⚠️", "critical": "🚨"}
     colors = {"info": "var(--accent)", "success": "var(--green)", "warning": "var(--orange)", "critical": "var(--red)"}
-    icon = b.get("icon") or icons.get(variant, "ℹ️")
+    icon = _esc(b.get("icon")) or icons.get(variant, "ℹ️")
     color = colors.get(variant, "var(--accent)")
     return f'<div class="asw-callout" style="border-left-color:{color}; background:var(--surface2);"><span class="asw-callout-icon">{icon}</span><div class="asw-callout-content" style="font-weight:500;">{_markdown_to_html(b.get("text"))}</div></div>'
 
@@ -740,12 +763,12 @@ def _render_inline_code(b: dict) -> str:
 
 
 def _render_tag_chip(b: dict) -> str:
-    color = b.get("color", "var(--accent)")
+    color = _css(b.get("color"), "var(--accent)")
     return f'<span class="asw-badge" style="background:rgba(26,115,232,0.1);color:{color};padding:4px 8px;border-radius:12px;font-size:0.75rem;font-weight:600;margin-right:6px;">{_esc(b.get("text"))}</span>'
 
 
 def _render_badge(b: dict) -> str:
-    color = b.get("color", "var(--muted)")
+    color = _css(b.get("color"), "var(--muted)")
     return f'<span class="asw-badge" style="border:1px solid {color};color:{color};padding:2px 6px;border-radius:4px;font-size:0.7rem;font-weight:600;text-transform:uppercase;">{_esc(b.get("text"))}</span>'
 
 
@@ -783,15 +806,15 @@ def _render_bullet_list(b: dict) -> str:
 
 
 def _render_link_button(b: dict) -> str:
-    return f'<div style="margin:12px 0;"><a href="{_esc(b.get("url"))}" class="asw-btn asw-btn-primary" target="_top">{_esc(b.get("label"))}</a></div>'
+    return f'<div style="margin:12px 0;"><a href="{_url(b.get("url"))}" class="asw-btn asw-btn-primary" target="_top">{_esc(b.get("label"))}</a></div>'
 
 
 def _render_cta_button(b: dict) -> str:
-    return f'<div style="margin:16px 0;text-align:center;"><a href="{_esc(b.get("url"))}" class="asw-btn asw-btn-primary" style="padding:10px 24px;font-size:0.85rem;" target="_top">{_esc(b.get("label"))}</a></div>'
+    return f'<div style="margin:16px 0;text-align:center;"><a href="{_url(b.get("url"))}" class="asw-btn asw-btn-primary" style="padding:10px 24px;font-size:0.85rem;" target="_top">{_esc(b.get("label"))}</a></div>'
 
 
 def _render_nav_link(b: dict) -> str:
-    return f'<a href="{_esc(b.get("url"))}" class="asw-nav-link" style="font-size:0.88rem;font-weight:500;margin-right:12px;" target="_top">{_esc(b.get("label"))}</a>'
+    return f'<a href="{_url(b.get("url"))}" class="asw-nav-link" style="font-size:0.88rem;font-weight:500;margin-right:12px;" target="_top">{_esc(b.get("label"))}</a>'
 
 
 def _render_drive_file_list(b: dict) -> str:
@@ -870,7 +893,7 @@ def _render_script_run_button(b: dict) -> str:
     function_name = b.get("function_name", "myFunction")
     argument = b.get("argument", "")
     btn_id = f'btn-{uuid.uuid4().hex[:8]}'
-    return f'<div style="margin:16px 0; display:flex; align-items:center; gap:12px;"><button id="{btn_id}" class="asw-btn asw-btn-primary" onclick="runCustomScript(\'{btn_id}\',\'{function_name}\',\'{argument}\')"><span class="asw-spinner" style="display:none;"></span><span class="asw-btn-label">{_esc(label)}</span></button><span id="{btn_id}-status" style="font-size:0.8rem; font-weight:500;"></span></div>'
+    return f'<div style="margin:16px 0; display:flex; align-items:center; gap:12px;"><button id="{btn_id}" class="asw-btn asw-btn-primary" onclick="runCustomScript(\'{btn_id}\',\'{_esc(_wa._js_str(function_name))}\',\'{_esc(_wa._js_str(argument))}\')"><span class="asw-spinner" style="display:none;"></span><span class="asw-btn-label">{_esc(label)}</span></button><span id="{btn_id}-status" style="font-size:0.8rem; font-weight:500;"></span></div>'
 
 
 def _render_youtube(b: dict) -> str:
@@ -881,7 +904,7 @@ def _render_youtube(b: dict) -> str:
         f'<div class="asw-degraded-card">'
         f'<div class="asw-degraded-title">📹 {label}</div>'
         f'<div class="asw-degraded-text">YouTube iframes are restricted inside the Apps Script Web App sandbox.</div>'
-        f'<a href="{_esc(url)}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Watch on YouTube →</a>'
+        f'<a href="{_url(url)}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Watch on YouTube →</a>'
         f'</div>'
     )
 
@@ -925,7 +948,7 @@ def _render_video_pair(b: dict) -> str:
             f'<div style="flex:1;min-width:0">'
             f'<div class="asw-degraded-card" style="height:100%">'
             f'<div class="asw-degraded-title">📹 {label}</div>'
-            f'<a href="{_esc(url)}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Watch on YouTube →</a>'
+            f'<a href="{_url(url)}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Watch on YouTube →</a>'
             f'</div>'
             f'</div>'
         )
@@ -940,7 +963,7 @@ def _render_live_demo_embed(b: dict) -> str:
         f'<div class="asw-degraded-card">'
         f'<div class="asw-degraded-title">🧪 {title}</div>'
         f'<div class="asw-degraded-text">{note}</div>'
-        f'<a href="{_esc(url)}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Open Demo →</a>'
+        f'<a href="{_url(url)}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Open Demo →</a>'
         f'</div>'
     )
 
@@ -948,7 +971,7 @@ def _render_live_demo_embed(b: dict) -> str:
 def _degraded_link_renderer(type_name: str):
     def fn(b: dict) -> str:
         url = b.get("url", "#")
-        return f'<div class="asw-degraded-card"><div class="asw-degraded-title">🔗 External Resource ({type_name})</div><div class="asw-degraded-text">Interactive frames are restricted inside the Google Apps Script iframe sandbox.</div><a href="{_esc(url)}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Open Link in New Tab →</a></div>'
+        return f'<div class="asw-degraded-card"><div class="asw-degraded-title">🔗 External Resource ({type_name})</div><div class="asw-degraded-text">Interactive frames are restricted inside the Google Apps Script iframe sandbox.</div><a href="{_url(url)}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Open Link in New Tab →</a></div>'
     return fn
 
 
@@ -968,7 +991,7 @@ def _render_embed_tweet(b: dict) -> str:
 
 
 def _render_social_feed_embed(b: dict) -> str:
-    return f'<div class="asw-degraded-card"><div class="asw-degraded-title">💬 Social Media Feed</div><div class="asw-degraded-text">Live media feeds are disabled. Click below to view directly.</div><a href="{_esc(b.get("url", "#"))}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Open Social Feed →</a></div>'
+    return f'<div class="asw-degraded-card"><div class="asw-degraded-title">💬 Social Media Feed</div><div class="asw-degraded-text">Live media feeds are disabled. Click below to view directly.</div><a href="{_url(b.get("url", "#"))}" class="asw-btn asw-btn-ghost" style="margin-top:6px;" target="_top">Open Social Feed →</a></div>'
 
 
 # ── Renderer registry ─────────────────────────────────────────────────────────

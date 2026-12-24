@@ -18,7 +18,7 @@ import re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from renderers.web_article import _md_inline, _youtube_id
+from renderers.web_article import _LOG, _cv_esc, _gd_clean, _md_inline, _not_drawn, _num_loose, _safe_css, _youtube_id
 
 
 # ── Layouts ───────────────────────────────────────────────────────────────────
@@ -150,25 +150,25 @@ def _stat_card(b):
     label  = b.get("label","")
     delta  = b.get("delta","")
     is_up  = b.get("is_up", True)
-    accent = b.get("accent","#00f2ff")
+    accent = _cv_esc(_safe_css(b.get("accent"), "#00f2ff"))
     arrow  = "▲" if is_up else "▼"
     cls    = "up" if is_up else "down"
-    delta_html = f'<span class="stat-delta {cls}">{arrow} {delta}</span>' if delta else ""
+    delta_html = f'<span class="stat-delta {cls}">{arrow} {_cv_esc(delta)}</span>' if delta else ""
     return (
         f'<div class="card" style="border-color:{accent}44;flex:1;box-shadow:0 0 20px {accent}18;">'
-        f'<div class="stat-label" style="color:{accent};">{label}</div>'
-        f'<div class="stat-value" style="text-shadow:0 0 24px {accent}88;">{value}{delta_html}</div>'
+        f'<div class="stat-label" style="color:{accent};">{_cv_esc(label)}</div>'
+        f'<div class="stat-value" style="text-shadow:0 0 24px {accent}88;">{_cv_esc(value)}{delta_html}</div>'
         f'</div>'
     )
 
 def _progress_bar(b):
-    value  = min(100, max(0, int(b.get("value",0))))
+    value  = min(100, max(0, int(_num_loose(b.get("value")) or 0)))
     label  = b.get("label","")
-    accent = b.get("accent","#00f2ff")
+    accent = _cv_esc(_safe_css(b.get("accent"), "#00f2ff"))
     return (
         f'<div style="margin:2px 0;">'
         f'<div style="display:flex;justify-content:space-between;margin-bottom:2px;">'
-        f'<span style="font-size:clamp(0.65rem,1.2vw,0.8rem);color:#c8cdd4;">{label}</span>'
+        f'<span style="font-size:clamp(0.65rem,1.2vw,0.8rem);color:#c8cdd4;">{_cv_esc(label)}</span>'
         f'<span style="font-size:clamp(0.65rem,1.2vw,0.8rem);font-weight:700;color:{accent};">{value}%</span>'
         f'</div>'
         f'<div class="progress-wrap">'
@@ -179,8 +179,8 @@ def _progress_bar(b):
 def _table(b):
     headers = b.get("headers",[])
     rows    = b.get("rows",[])
-    th = "".join(f'<th>{h}</th>' for h in headers)
-    trs = "".join('<tr>'+"".join(f'<td>{c}</td>' for c in row)+'</tr>' for row in rows)
+    th = "".join(f'<th>{_cv_esc(h)}</th>' for h in headers)
+    trs = "".join('<tr>'+"".join(f'<td>{_cv_esc(c)}</td>' for c in row)+'</tr>' for row in rows)
     return f'<div style="overflow:auto;flex:1;min-height:0;"><table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>'
 
 def _badge_group(b):
@@ -191,9 +191,9 @@ def _badge_group(b):
         "grey":   ("#9aa0a6","#1a1a1a"),
     }
     title = b.get("title","")
-    t_html = f'<div style="font-size:clamp(0.6rem,1.1vw,0.75rem);opacity:0.6;margin-bottom:4px;">{title}</div>' if title else ""
+    t_html = f'<div style="font-size:clamp(0.6rem,1.1vw,0.75rem);opacity:0.6;margin-bottom:4px;">{_cv_esc(title)}</div>' if title else ""
     badges = "".join(
-        f'<span class="badge" style="color:{COLOR.get(bg.get("color","grey"),COLOR["grey"])[0]};background:{COLOR.get(bg.get("color","grey"),COLOR["grey"])[1]};">{bg.get("text","")}</span>'
+        f'<span class="badge" style="color:{COLOR.get(bg.get("color","grey"),COLOR["grey"])[0]};background:{COLOR.get(bg.get("color","grey"),COLOR["grey"])[1]};">{_cv_esc(bg.get("text",""))}</span>'
         for bg in b.get("badges",[])
     )
     return f'{t_html}<div style="display:flex;flex-wrap:wrap;">{badges}</div>'
@@ -215,7 +215,7 @@ def _callout(b):
     icon  = ICONS.get(kind,"ℹ️")
     title = b.get("title","")
     text  = _md_inline(b.get("text",""))
-    title_html = f'<strong style="color:{color};">{icon} {title}</strong><br/>' if title else f'{icon} '
+    title_html = f'<strong style="color:{color};">{icon} {_cv_esc(title)}</strong><br/>' if title else f'{icon} '
     return (
         f'<div style="border-left:3px solid {color};padding:6px 10px;background:{color}18;border-radius:0 6px 6px 0;font-size:clamp(0.68rem,1.3vw,0.85rem);">'
         f'{title_html}<span>{text}</span></div>'
@@ -224,7 +224,7 @@ def _callout(b):
 def _code(b):
     lang = b.get("language","")
     content = b.get("content","").replace("<","&lt;").replace(">","&gt;")
-    label = f'<div style="font-size:0.7rem;color:#1a73e8;margin-bottom:4px;">{lang}</div>' if lang else ""
+    label = f'<div style="font-size:0.7rem;color:#1a73e8;margin-bottom:4px;">{_cv_esc(lang)}</div>' if lang else ""
     return f'{label}<pre><code>{content}</code></pre>'
 
 def _divider(b):
@@ -235,7 +235,7 @@ def _youtube(b):
     # controls=0 hides the player bar, loop+playlist loops the video.
     # NEVER add referrerpolicy="no-referrer" — YouTube uses the Referer header to
     # validate the embedding domain; suppressing it causes Error 153.
-    vid = _youtube_id(b.get("url",""))
+    vid = _cv_esc(_youtube_id(str(b.get("url") or "")))
     params = (
         f"?autoplay=1&mute=1&controls=0&loop=1&playlist={vid}"
         f"&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=0"
@@ -269,15 +269,19 @@ _BLOCK_RENDERERS = {
 def _render_section(section: Dict) -> str:
     area   = section.get("area","")
     blocks = section.get("blocks",[])
-    style  = f'grid-area:{area};' if area else ''
+    style  = f'grid-area:{area};' if isinstance(area, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', area) else ''
     parts  = []
     for block in blocks:
         btype = block.get("type","")
         fn    = _BLOCK_RENDERERS.get(btype)
         if fn:
-            parts.append(fn(block))
+            try:
+                parts.append(fn(_gd_clean(block, "")))
+            except Exception as err:      # noqa: BLE001 - one part that cannot be drawn must not take the stage with it
+                _LOG.warning("%s could not be drawn: %r", btype, err)
+                parts.append(_not_drawn(btype, err))
         else:
-            parts.append(f'<em style="color:#555;">[{btype}]</em>')
+            parts.append(f'<em style="color:#555;">[{_cv_esc(btype)}]</em>')
     return f'<div class="section" style="{style}">{"".join(parts)}</div>'
 
 

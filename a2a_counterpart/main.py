@@ -57,6 +57,8 @@ import os
 import uuid
 from pathlib import Path
 
+from html import escape
+
 import uvicorn
 from a2a.client import A2ACardResolver, ClientConfig, ClientFactory
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -326,15 +328,15 @@ async def render_surface(request):
     state = executor.state.get((context_id, surface_id))
     if state is None:
         return HTMLResponse(
-            f"<p>No state for context_id={context_id!r}, surface_id={surface_id!r} yet. "
+            f"<p>No state for context_id={escape(repr(context_id))}, surface_id={escape(repr(surface_id))} yet. "
             f"Send it a createSurface first (see scripts/a2a_demo_composition.py).</p>",
             status_code=404)
     try:
         html = render_state_to_html(state)
     except RenderError as e:
-        return HTMLResponse(f"<pre>render failed: {e}</pre>", status_code=502)
+        return HTMLResponse(f"<pre>render failed: {escape(str(e))}</pre>", status_code=502)
     return HTMLResponse(PAGE_TEMPLATE.format(
-        context_id=context_id, surface_id=surface_id, html=html))
+        context_id=escape(context_id), surface_id=escape(surface_id), html=html))
 
 
 async def render_fragment(request):
