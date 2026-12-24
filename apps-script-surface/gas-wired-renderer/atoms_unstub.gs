@@ -482,14 +482,15 @@ _RENDERERS['sentiment_summary'] = function(b) {
 _RENDERERS['call_mood_board'] = function(b) {
   var title = b.title ? '<div style="font-weight:700;font-size:0.9rem;color:var(--text,#111827);margin-bottom:12px;">' + _esc(b.title) + '</div>' : '';
   var moods = (b.moods || []).map(function(m) {
-    var pct = Math.min(100, m.intensity || 50);
+    var fig = _numLoose(m.intensity);
+    var pct = fig === null ? null : Math.min(100, Math.max(0, fig)); // no figure: no bar, never a made-up 50%
     var color = m.color || 'var(--a2ui-accent,#02020c)';
     return '<div style="text-align:center;min-width:80px;">'
       + '<div style="font-size:1.5rem;">' + _esc(m.icon || m.mood.charAt(0)) + '</div>'
       + '<div style="font-size:0.72rem;color:var(--muted,#6b7280);margin:4px 0;">' + _esc(m.mood || '') + '</div>'
-      + '<div style="height:40px;background:#f3f4f6;border-radius:4px;display:flex;align-items:flex-end;overflow:hidden;">'
+      + (pct === null ? '' : '<div style="height:40px;background:#f3f4f6;border-radius:4px;display:flex;align-items:flex-end;overflow:hidden;">'
       + '<div style="width:100%;height:' + pct + '%;background:' + color + ';border-radius:4px;transition:height 0.3s;"></div></div>'
-      + '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + pct + '%</div></div>';
+      + '<div style="font-size:0.72rem;color:var(--muted,#9ca3af);margin-top:2px;">' + pct + '%</div>') + '</div>';
   }).join('');
   var themes = (b.themes || []).map(function(t) {
     var wt = Math.max(0.8, Math.min(1.6, (t.count || 5) / 10 + 0.8));

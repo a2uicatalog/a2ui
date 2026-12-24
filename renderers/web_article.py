@@ -19822,8 +19822,13 @@ def _render_call_mood_board(b: dict) -> str:
     moods_html = []
     for mood in moods:
         name = mood.get("mood", "")
-        intensity = mood.get("intensity", 50)
+        intensity = mood.get("intensity")
+        no_figure = _num_loose(intensity) is None  # no figure: no bar, never a made-up 50%
         color = mood.get("color", "#d946ef")
+        pct_html = "" if no_figure else f'            <span style="font-size:0.75rem; font-family:monospace; font-weight:800; color:{_cv_esc(color)};">{_cv_esc(intensity)}%</span>'
+        bar_html = "" if no_figure else (
+            '          <div style="width:100%; height:6px; background:rgba(255,255,255,0.05); border-radius:10px; overflow:hidden;">\n'
+            f'            <div style="width:{_cv_esc(intensity)}%; height:100%; background:linear-gradient(90deg, {_cv_esc(color)}88, {_cv_esc(color)}); border-radius:10px; box-shadow:0 0 6px {_cv_esc(color)}66;"></div>\n          </div>')
         moods_html.append(f"""
         <div style="background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.04); border-radius:12px;border-radius:var(--a2ui-radius,12px); padding:12px; display:flex; flex-direction:column; gap:8px;">
           <div style="display:flex; align-items:center; justify-content:space-between;">
@@ -19831,11 +19836,9 @@ def _render_call_mood_board(b: dict) -> str:
               <span style="width:8px; height:8px; border-radius:50%; background:{_cv_esc(color)}; box-shadow:0 0 8px {_cv_esc(color)}; display:inline-block;"></span>
               {_cv_esc(name)}
             </span>
-            <span style="font-size:0.75rem; font-family:monospace; font-weight:800; color:{_cv_esc(color)};">{_cv_esc(intensity)}%</span>
+{pct_html}
           </div>
-          <div style="width:100%; height:6px; background:rgba(255,255,255,0.05); border-radius:10px; overflow:hidden;">
-            <div style="width:{_cv_esc(intensity)}%; height:100%; background:linear-gradient(90deg, {_cv_esc(color)}88, {_cv_esc(color)}); border-radius:10px; box-shadow:0 0 6px {_cv_esc(color)}66;"></div>
-          </div>
+{bar_html}
         </div>
         """)
         

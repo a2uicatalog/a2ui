@@ -6430,7 +6430,8 @@ blocks:
   fields:
     title: string (optional, e.g., 'Call Mood & Themes Summary')
     moods: 'list of dictionaries representing call emotions: [{''mood'': ''Collaborative'',
-      ''intensity'': 85, ''color'': ''#10b981''}, ...]'
+      ''intensity'': 85, ''color'': ''#10b981''}, ...]. A mood with no intensity
+      has no bar or figure.'
     themes: 'list of dictionaries representing keywords/themes: [{''term'': ''Pricing'',
       ''weight'': 90, ''sentiment'': ''neutral''}, ...]'
     summary: string (optional summary paragraph)

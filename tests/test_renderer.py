@@ -3,6 +3,8 @@
 import re
 import pytest
 
+from test_motion_atoms import _gas_batch, core_js  # noqa: F401
+
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -1117,3 +1119,14 @@ def test_tool_call_card_renderer(renderer):
     assert "error" in html_error
     assert "PermissionDenied" in html_error
 
+
+def test_call_mood_board_draws_no_figure_it_was_not_given(renderer):
+    html = r(renderer, {"type": "call_mood_board", "moods": [{"mood": "Calm"}, {"mood": "Tense", "intensity": 0}]})
+    assert "50%" not in html.replace("border-radius:50%", "")
+    assert html.count(">0%<") == 1 and "Calm" in html
+
+
+def test_call_mood_board_gas_draws_no_figure_it_was_not_given(core_js):
+    html = _gas_batch(core_js, [{"type": "call_mood_board", "moods": [{"mood": "Calm"}, {"mood": "Tense", "intensity": 0}]}])[0]
+    assert ">50%<" not in html and "height:50%" not in html
+    assert html.count(">0%<") == 1 and html.count("height:40px") == 1
