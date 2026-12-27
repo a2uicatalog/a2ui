@@ -17,6 +17,8 @@ on:
 # CDN/edge stayed fully healthy — the live site kept serving traffic the whole
 # time, so nothing was visible from curling the site itself; only wrangler
 # whoami / a raw call to api.cloudflare.com revealed it).
+  schedule:
+    - cron: "15 5 * * *"            # daily, so the home page picks up a new blog post
 concurrency:
   group: deploy-catalogue-${{ github.ref }}
   cancel-in-progress: true
@@ -47,6 +49,8 @@ jobs:
 
       - name: Build atom pages
         run: python3 scripts/generate_atom_pages.py
+        env:
+          A2UI_LIVE_LATEST: "1"
 
       - name: Build machine-readable catalog (spec.json, compact index, runbooks)
         run: python3 scripts/gen_public_catalog.py

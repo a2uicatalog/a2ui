@@ -3287,6 +3287,29 @@ def _home_surface_count(atoms):
     return len({s for a in atoms for s in ((a.get("surfaces") or {}).get("works_on") or [])})
 
 
+BLOG_SITEMAP = "https://a2uicatalog.ai/blog/sitemap.xml"
+
+
+def _fetch(url):
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "a2uicatalog-build"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read().decode("utf-8")
+
+
+def _live_latest_post(fetch=_fetch):
+    """{"title", "slug", "date"} of the highest-numbered post on the live blog, or None if it cannot be read."""
+    try:
+        posts = re.findall(r"<loc>[^<]*?/blog/((\d{3})-[a-z0-9-]+)/?</loc>\s*<lastmod>(\d{4}-\d{2}-\d{2})", fetch(BLOG_SITEMAP))
+        slug, _, date = max(posts, key=lambda p: int(p[1]))
+        title = re.search(r"<h1[^>]*>(.*?)</h1>", fetch(f"https://a2uicatalog.ai/blog/{slug}/"), re.S).group(1)
+        title = html.unescape(re.sub(r"<[^>]+>", "", title)).strip()
+        return {"title": title, "slug": slug, "date": date} if title else None
+    except Exception as e:  # the build must not fail because the blog is unreachable
+        print(f"home page: live blog not read ({e}); using data/latest-post.json")
+        return None
+
+
 def _home_latest_pill(path=None):
     """The pill above the hero eyebrow. With data/latest-post.json (title, slug, date, optional pin_label): '<title> · <date>' linking to
     /blog/<slug>, the tag showing pin_label (default LATEST). Without it: the standing pill for the What is A2UI? guide."""
@@ -3294,6 +3317,11 @@ def _home_latest_pill(path=None):
     tag, text, href = "NEW", "What is A2UI? A plain-English guide, with an introduction film", "/what-is-a2ui/"
     if path.exists():
         d = json.loads(path.read_text(encoding="utf-8"))
+        # The deploy asks the live blog for anything newer than the file. A pinned post (pin_label) always wins.
+        if os.environ.get("A2UI_LIVE_LATEST") == "1" and not d.get("pin_label"):
+            live = _live_latest_post()
+            if live and live["slug"][:3] > str(d.get("slug", ""))[:3]:
+                d = live
         title, slug, date = d.get("title"), d.get("slug"), d.get("date")
         if not (isinstance(title, str) and title.strip() and isinstance(slug, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", slug)
                 and isinstance(date, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)):
