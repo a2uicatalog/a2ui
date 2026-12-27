@@ -1,6 +1,6 @@
 ---
 title: "What is A2UI? The Agent-to-UI Protocol"
-date: 2026-11-15
+date: 2026-12-27
 summary: "A2UI is an open protocol that lets AI agents show native UI from JSON. How it works, renderers, catalogs, macros, Express, and how it differs from HTML."
 read_minutes: 13
 ---
@@ -125,7 +125,7 @@ The protocol version is the one concept with no step of its own: every message c
 | Catalog | The set of components and functions an agent may use: the Basic Catalog, or a custom one, described as JSON Schema (a catalog.json). Named by a catalogId. The SDK pulls from it to generate the skill and to validate the output. See [Basic Catalog](/what-is-a2ui/basic-catalog/) and [Custom catalog: how to](/what-is-a2ui/custom-catalog/how-to/). | both sides | 7 (and 3, in advance) |
 | Macro | A Python function that appears to the model as a component in its catalog and expands into standard components on the server before the message is sent. A resolver can inject data on the server. Python only today. See [Macros](#macros-the-model-writes-one-call-the-server-writes-the-tree). | agent side | 8 |
 | A2UI messages | createSurface, updateComponents, updateDataModel and deleteSurface. Each is a JSON object with a version and exactly one message-type key. | the wire | 9 (carried through 10 and 11) |
-| Protocol version | Which set of message rules both sides follow: v0.8, v0.9, v0.9.1 or v1.0. It is in every message and, for A2A, in the extension URI. Catalogs name the version they target. It is not the package version: a2ui-agent-sdk 0.11.0 does not speak protocol 0.11. | both sides | No step of its own: carried inside every message (steps 9 to 11) |
+| Protocol version | Which set of message rules both sides follow: v0.8, v0.9, v0.9.1 or v1.0. It is in every message and, for A2A, in the extension URI. Catalogs name the version they target. It is not the package version: a2ui-agent-sdk 0.15.0 does not speak protocol 0.15. | both sides | No step of its own: carried inside every message (steps 9 to 11) |
 | Transport | How the messages travel. A2UI is transport-agnostic: any channel that carries JSON in order, with framing and metadata, and a return path for actions. a2ui.org names AG-UI, A2A, MCP and WebSockets. ADK is an agent framework: its package converts to A2A parts. An agent and a renderer can even share one process, so no network is needed. | the wire | 10, 11 |
 | Core SDK | The shared foundation under both sides: reads and writes messages across protocol versions, applies them to surface, component and data models, resolves pointers and validates. The Agent SDK and the renderer both build on it, one per language. | both sides | 11, 12 |
 | Surface | One UI an agent builds: a component tree plus a data model, tied to a catalog when it is created. Many surfaces can exist at once. | client side | 12 |
@@ -135,12 +135,12 @@ The protocol version is the one concept with no step of its own: every message c
 
 ### Package versions, installs and painting
 
-Package version numbers are not protocol versions. `a2ui-agent-sdk` 0.11.0 does not speak protocol 0.11, and `@a2ui/react` 0.15.0 does not speak protocol 0.15. A common start is two installs, `pip install a2ui-agent-sdk` for the agent and a web renderer such as `npm install @a2ui/react`. It is not the only pairing: a TypeScript or Dart app can use the agent and the renderer in one language.
+Package version numbers are not protocol versions. `a2ui-agent-sdk` 0.15.0 does not speak protocol 0.15, and `@a2ui/react` 0.17.3 does not speak protocol 0.17. A common start is two installs, `pip install a2ui-agent-sdk` for the agent and a web renderer such as `npm install @a2ui/react`. It is not the only pairing: a TypeScript or Dart app can use the agent and the renderer in one language.
 
 A renderer does not necessarily paint everything you send. On 15 November 2026 we ran each of three web renderers once. We took the published atoms that have a Basic example, 551 in all, and reduced each to Basic components. 538 painted on all three. By renderer, 539 painted on `@a2ui/react` 0.15.0, 541 on `@a2ui/lit` 0.15.0 and 540 on `@a2ui/angular` 0.14.0. The other 22 published atoms have no Basic example and were left out. "Painted" here means the example did not crash and drew some text, image, input or element. It is not a check that the result is correct, and it says nothing about what an arbitrary message will do, so test your own messages on each renderer you target.
 
 ### What the model writes
-`a2ui-agent-sdk` 0.11.0 ships four formats. Direct JSON is the full A2UI messages. Express is a compact format that the SDK compiles into messages, and it is the processor's default, so the upstream documentation starts from Express. The package description says Direct JSON and Express both stream. The other two are marked experimental in the code: the Atom format, which uses parenthesised expressions, and Elemental, which looks like HTML. We have used the package, and we have not run the Atom or Elemental formats. The known-gaps file of the TypeScript `@a2ui/agent` package says "Express does not stream", and we have not run that. The Atom format is an experimental notation. It is not a component in our catalogue.
+`a2ui-agent-sdk` 0.15.0 ships four formats. Direct JSON is the full A2UI messages. Express is a compact format that the SDK compiles into messages, and it is the processor's default, so the upstream documentation starts from Express. The package description says Direct JSON and Express both stream. The other two are marked experimental in the code: the Atom format, which uses parenthesised expressions, and Elemental, which looks like HTML. We have used the package, and we have not run the Atom or Elemental formats. The TypeScript and Dart agent packages stream Express too, according to their changelogs; we have not run that. The Atom format is an experimental notation. It is not a component in our catalogue.
 
 ### After the model writes
 A macro expands one short call into a full tree of components on the server, so the renderer never sees the macro. Macros are in the Python SDK only. The A2UI project's macros guide says macros are in the Python agent SDK, with other languages coming next.
@@ -148,17 +148,17 @@ A macro expands one short call into a full tree of components on the server, so 
 ### Published packages, as of 15 November 2026
 | | Python | TypeScript | Dart |
 |---|---|---|---|
-| Agent package | a2ui-agent-sdk 0.11.0 (core: a2ui-core 0.6.0) | @a2ui/agent 0.1.0 (core: @a2ui/web_core 0.15.0) | a2ui_agent 0.3.0 (core: a2ui_core 0.7.0) |
+| Agent package | a2ui-agent-sdk 0.15.0 (core: a2ui-core 0.10.0) | @a2ui/agent 0.4.1 (core: @a2ui/web_core 0.19) | a2ui_agent 0.8.0 (core: a2ui_core 0.12) |
 | Direct JSON | yes | yes | yes |
 | Express | yes | yes | yes |
 | Atom format, Elemental | experimental | no | no |
 | Macros | yes | no | no |
 | Catalog load, system prompt, output validation | yes | yes | yes |
-| A2A, ADK | no in this package; separate packages a2ui-a2a 0.3.0 and a2ui-adk 0.3.0 (`pip install "a2ui-adk[a2a]"` adds the A2A converters; plain `a2ui-adk` is the tools) | no | no |
+| A2A, ADK | no in this package; separate packages a2ui-a2a 0.5.0 and a2ui-adk 0.5.0 (`pip install "a2ui-adk[a2a]"` adds the A2A converters; plain `a2ui-adk` is the tools) | no | no |
 | Protocol versions named by the upstream docs | v0.8, v0.9.1, v1.0 | v0.9.1, v1.0 | v0.9.1, v1.0 |
-| Renderers | none | @a2ui/react 0.15.0, @a2ui/lit 0.15.0, @a2ui/angular 0.14.0 | a2ui_flutter 0.3.0 (Flutter) |
+| Renderers | none | @a2ui/react 0.17.3, @a2ui/lit 0.17.3, @a2ui/angular 0.20.1 | a2ui_flutter 0.8.0 (Flutter) |
 
-The SDK page says every v0.9.1 package accepts v0.9 wire envelopes and catalog IDs. The Python extension package versions come from PyPI's index and the files `a2ui_a2a-0.3.0-py3-none-any.whl` and `a2ui_adk-0.3.0-py3-none-any.whl`, both listed by PyPI's index as uploaded on 10 November 2026. The a2ui-a2a project page we saw still showed 0.1.0 only, so if your install resolves 0.1.0, pin `a2ui-a2a==0.3.0`. The TypeScript and Dart "no" cells come from file lists and searches of the packages, not a full read. TypeScript's known-gaps file says the Elemental and Atom formats "remain unimplemented". "Experimental" is upstream's own word in the code.
+The SDK page says every v0.9.1 package accepts v0.9 wire envelopes and catalog IDs. The Python extension package versions were read from PyPI on 27 December 2026. The TypeScript and Dart "no" cells come from file lists and searches of the packages on that day, not a full read. "Experimental" is upstream's own word in the code.
 
 The upstream docs list React, Lit and Angular as v0.8, v0.9.1 and v1.0. None of the published packages exports `./v1_0`. React and Angular export `./v0_8` and `./v0_9`, and Lit also exports `./0.8` and `./ui`. React 0.13.0 moved the package root to a version-agnostic runtime. The "(v1_0)" lines are under "## 0.14.0" in the React 0.15.0 and Lit 0.15.0 changelogs, and under "## 0.13.0" in the Angular 0.14.0 changelog. Check which import your version expects.
 
@@ -173,9 +173,11 @@ Python is the furthest ahead on the agent side. TypeScript and Dart have Direct 
 ### SDKs can lag the spec
 In v1.0 a component from a different catalog than the surface's default carries the key `@catalogId`. The `createSurface` message still uses `catalogId`. The component-level key used to be spelled `catalogId`. Upstream changed it on 11 November 2026 (pull request #4044), after Python SDK 0.11.0 was released on 10 November 2026.
 
-On 15 November 2026 we validated one surface with the Python SDK's validator, once with each spelling on a component from a second catalog. With `a2ui-agent-sdk` 0.11.0 and `a2ui-core` 0.6.0, `catalogId` passed and `@catalogId` failed with "Unrecognized component type 'Badge'" and "Unrecognized reserved protocol directive '@catalogId'". The message processor in `a2ui-core` 0.6.0 raised no error, but it put the component in the Basic catalog and kept `@catalogId` as an ordinary property. On a checkout of upstream's main branch (commit 6ac77a0610, 11 November 2026) both spellings passed. None of the published packages we checked contains the change.
+On 15 November 2026 we validated one surface with the Python SDK's validator, once with each spelling on a component from a second catalog. With `a2ui-agent-sdk` 0.11.0 and `a2ui-core` 0.6.0, `catalogId` passed and `@catalogId` failed with "Unrecognized component type 'Badge'" and "Unrecognized reserved protocol directive '@catalogId'". The message processor in `a2ui-core` 0.6.0 raised no error, but it put the component in the Basic catalog and kept `@catalogId` as an ordinary property. On a checkout of upstream's main branch (commit 6ac77a0610, 11 November 2026) both spellings passed. None of the published packages we checked that day contained the change.
 
-The `a2ui_flutter` 0.3.0 README still tells the agent to name a custom component's catalog in `catalogId`, and we have not checked which spelling that package accepts. The macros guide on a2ui.org also still prints `catalogId` in its examples. Pin the SDK version you test with, and check its date. The [custom catalog how-to](/what-is-a2ui/custom-catalog/how-to/) shows the case in detail.
+**Update, 27 December 2026.** Releases have caught up. `a2ui-agent-sdk` 0.15.0 with `a2ui-core` 0.10.0 accepts both spellings, and the changelogs of `@a2ui/agent` and `a2ui_agent` say they now write the `@catalogId` form.
+
+The `a2ui_flutter` 0.8.0 README still tells the agent to name a custom component's catalog in `catalogId`, and we have not checked which spelling that package accepts. Pin the SDK version you test with, and check its date. The [custom catalog how-to](/what-is-a2ui/custom-catalog/how-to/) shows the case in detail.
 
 ## Macros: the model writes one call, the server writes the tree
 
@@ -347,13 +349,13 @@ The part of an app that turns A2UI messages into interface. It draws the compone
 The Basic Catalog is the set of components and functions A2UI ships with, and a renderer that supports it needs no custom code. A custom catalog adds components of your own, such as charts, and the app registers it with its renderer before an agent can use them.
 
 ### What is A2UI Express?
-A compact format Google proposed on 27 October 2026 for a model to write a screen, instead of the full A2UI JSON. It is now in the published SDKs: `a2ui-agent-sdk` 0.11.0 for Python, `@a2ui/agent` 0.1.0 for TypeScript and `a2ui_agent` 0.3.0 for Dart. In our small test on this catalog it used fewer output tokens on every model we tried, and Google's 80 times claim was not confirmed.
+A compact format Google proposed on 27 October 2026 for a model to write a screen, instead of the full A2UI JSON. It is now in the published SDKs: `a2ui-agent-sdk` 0.15.0 for Python, `@a2ui/agent` 0.4.1 for TypeScript and `a2ui_agent` 0.8.0 for Dart. In our small test on this catalog it used fewer output tokens on every model we tried, and Google's 80 times claim was not confirmed.
 
 ### What does an A2UI SDK do?
 It sits between a model and a renderer. On the agent side it builds the system prompt from a catalog, reads what the model writes, checks it against the catalog and turns it into A2UI messages. On the renderer side it processes those messages. The Python SDK also expands macros.
 
 ### Does the Python SDK accept @catalogId?
-Not in the latest published release. The v1.0 spec writes a component's own catalog as `@catalogId`. With `a2ui-agent-sdk` 0.11.0 (10 November 2026) the validator rejects it, and the message processor in `a2ui-core` 0.6.0 raises no error but puts the component in the Basic catalog and keeps `@catalogId` as an ordinary property. Upstream's main branch reads both spellings since 11 November 2026, and no release has it yet. The paragraph under "SDKs can lag the spec" has the details.
+Yes, from `a2ui-agent-sdk` 0.15.0 (22 December 2026, with `a2ui-core` 0.10.0). On 27 December 2026 its message processor accepted `@catalogId` and put the component in the named catalog, and it accepted `catalogId` too. With 0.11.0 and earlier, use `catalogId`. The paragraph under "SDKs can lag the spec" has the history.
 
 ### Where does macro expansion happen?
 On the application server, before the messages reach the renderer. The renderer receives

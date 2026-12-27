@@ -1,6 +1,6 @@
 ---
 title: "A2UI Custom Catalog: a Worked Example with @@ATOMS@@ Components"
-date: 2026-11-15
+date: 2026-12-27
 summary: "A real A2UI v1.0 custom catalog, end to end: the catalog document, one component definition, and a surface that mixes it with the Basic Catalog. @@ATOMS@@ components, open source."
 read_minutes: 6
 ---
@@ -22,7 +22,7 @@ as the surface default with `catalogId` in `createSurface`.
 
 Since v1.0, a surface can also mix catalogs. Any component can name its own catalog with
 `@catalogId`, so a surface can take its layout from the Basic Catalog and drop in components
-from yours. That is how this catalog is meant to be used. One caution about the spelling: Python SDK 0.11.0 accepts `catalogId` and rejects `@catalogId`; see the note in the [how-to guide](/what-is-a2ui/custom-catalog/how-to/).
+from yours. That is how this catalog is meant to be used. One caution about the spelling: use Python SDK 0.15.0 or later for this spelling, as 0.11.0 and earlier accept only `catalogId`; see the note in the [how-to guide](/what-is-a2ui/custom-catalog/how-to/).
 
 For a step-by-step build of your own, see [How to make an A2UI custom catalog](/what-is-a2ui/custom-catalog/how-to/).
 For what the Basic Catalog already gives you, see [A2UI Basic Catalog](/what-is-a2ui/basic-catalog/).
@@ -59,7 +59,7 @@ The surface below sets the Basic Catalog as its default and gives the one compon
 catalog its own `@catalogId`. The `Column` and `Text` come from the Basic Catalog; `stat_card`
 comes from this one. It is the output of the same emitter that serves this site's surfaces, and
 the repository's tests check it against the official v1.0 schema and against the `stat_card`
-definition above, then render it. The v1.0 spec spells the key `@catalogId`, as here. Python SDK 0.11.0 (15 November 2026) rejects that spelling and accepts `catalogId`; upstream's main branch accepts both and no release has it yet.
+definition above, then render it. The v1.0 spec spells the key `@catalogId`, as here. Python SDK 0.15.0 accepts it (checked 27 December 2026); 0.11.0 and earlier accept only `catalogId`.
 
 ```json
 @@JSON_MIXED_EXAMPLE@@

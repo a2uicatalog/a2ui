@@ -1,6 +1,6 @@
 ---
 title: "How to Make an A2UI Custom Catalog"
-date: 2026-11-15
+date: 2026-12-27
 summary: "Make an A2UI v1.0 custom catalog step by step: define a component, check it, use it beside Basic, and plan for hosts that lack it."
 read_minutes: 9
 ---
@@ -66,7 +66,7 @@ When a session starts, the renderer sends the catalogs it supports (`supportedCa
 
 In v1.0 a surface can mix catalogs. `createSurface` sets the surface's default catalog, and any component from another supported catalog carries an `@catalogId`. A component with no `@catalogId` is taken to be in the default one. This is a surface our own emitter produced, with its catalog id pointed at the small catalog above: Basic is the default, and the weather card comes from the weather catalog.
 
-**One spelling to watch.** The v1.0 spec writes this key as `@catalogId`, and the surface below uses that form. Python SDK 0.11.0 (the release on PyPI on 15 November 2026) does not accept it: validating this surface with 0.11.0 fails with "Unrecognized component type" and "Unrecognized reserved protocol directive '@catalogId'", and the same surface with the key spelled `catalogId` passes. SDK 0.10.0 predates the change too. Upstream changed the spelling on 11 November 2026 (pull request #4044), after 0.11.0 was released on 10 November, so the spec and upstream's main branch say `@catalogId` while every installable release we looked at says `catalogId`. Main reads both spellings, and we confirmed that by running an upstream checkout from 11 November, but no release contains it yet. If you validate with 0.11.0, use `catalogId` for now. Do not build on the bare spelling for long: an open upstream issue (#4082) plans to remove it once producers emit the `@` names, and another (#4223) asks which npm versions support the new keys. We have not tested how any renderer treats either spelling.
+**One spelling to watch.** The v1.0 spec writes this key as `@catalogId`, and the surface below uses that form. Python SDK 0.15.0 (PyPI, 22 December 2026) accepts it: on 27 December 2026 its message processor put the component in the named catalog with either spelling. SDK 0.11.0 and earlier do not accept `@catalogId`, so with those use `catalogId`. Leave neither out: without a catalog key the component is taken from the surface's default catalog, with no error from the processor. We have not tested how any renderer treats either spelling.
 
 ```json
 @@JSON_WEATHER_SURFACE@@
@@ -110,7 +110,7 @@ Validate it against the v1.0 catalog meta-schema, then load it with an SDK, whic
 
 ## What this guide covers
 
-The rules come from the A2UI v1.0 pages as published on 14 November 2026, and the SDK facts from the Python SDK read at one upstream commit, with the TypeScript and Dart load rules. On 15 November 2026 we ran the Python SDK statements against `a2ui-agent-sdk` 0.11.0 with `a2ui-core` 0.6.0, the releases on PyPI that day. Of eight checks, the wording held for four as written, needed tightening for three (now corrected above), and failed for one, the `@catalogId` spelling. We did not run the TypeScript or Dart SDKs, any newer release, prompts built from two catalogs at once, or any renderer. We have not checked how each framework registers a component, or the Swift and Kotlin SDKs.
+The rules come from the A2UI v1.0 pages as published on 14 November 2026, and the SDK facts from the Python SDK read at one upstream commit, with the TypeScript and Dart load rules. On 15 November 2026 we ran the Python SDK statements against `a2ui-agent-sdk` 0.11.0 with `a2ui-core` 0.6.0, the releases on PyPI that day. Of eight checks, the wording held for four as written, needed tightening for three (now corrected above), and failed for one, the `@catalogId` spelling. On 27 December 2026 we re-ran only the `@catalogId` check, on 0.15.0. Apart from that, we did not run the TypeScript or Dart SDKs, any newer release, prompts built from two catalogs at once, or any renderer. We have not checked how each framework registers a component, or the Swift and Kotlin SDKs.
 
 ## Get started
 
