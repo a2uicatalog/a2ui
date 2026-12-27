@@ -1,4 +1,4 @@
-# 3D scenes
+# Blender and three.js 3D scenes in A2UI
 
 The Basic Catalog has no 3D component. These two scenes are drawn before the message is sent, so the official renderer shows them with Card, Column, Text, Tabs and Image. No AI model is called.
 
