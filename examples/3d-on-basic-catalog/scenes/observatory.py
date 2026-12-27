@@ -42,6 +42,7 @@ N=64;layers={'back':'','front':''};trails={'back':'','front':''};still=''
 planets=[(1.65,1.05,.5,.1,'#b9b2ab',9,None),(1.35,1.5,2.4,.16,'#e59a5e',14,None),(1.05,1.95,4.2,.19,'#5f9fbd',21,'moon'),(.75,2.4,5.7,.16,'#dd5a42',30,None),(1.35,2.3,1.2,.28,'#ecd095',40,'ring')]
 def anim(attr,vals,dur,extra=''):return f'<animate attributeName="{attr}" values="{";".join(vals)}" dur="{dur}s" repeatCount="indefinite" {extra}/>'
 def move(vals,dur,kind='translate'):return f'<animateTransform attributeName="transform" type="{kind}" values="{";".join(vals)}" dur="{dur}s" repeatCount="indefinite"/>'
+DISCRETE='calcMode="discrete"'
 for n,(y,r,a0,s,col,T,extra) in enumerate(planets):
     hub=proj(0,y,0);zc=proj(0,y+.55,0)
     ang=[a0+2*math.pi*i/N for i in range(N+1)]
@@ -56,7 +57,7 @@ for n,(y,r,a0,s,col,T,extra) in enumerate(planets):
         while ndc[k]-ndc[k-1]<-180:ndc[k]+=360
     for lay in ('back','front'):
         on=['1' if (q==(lay=='front')) else '0' for q in isf]
-        g=(f'<g opacity="{on[0]}">{anim("opacity",on,T,'calcMode="discrete"')}'
+        g=(f'<g opacity="{on[0]}">{anim("opacity",on,T,DISCRETE)}'
            f'<path d="{arm[0]}" fill="none" stroke="#14101f" stroke-width="7" stroke-linejoin="round">{anim("d",arm,T)}</path>'
            f'<path d="{arm[0]}" fill="none" stroke="#c99a45" stroke-width="3.6" stroke-linejoin="round">{anim("d",arm,T)}</path>'
            f'<g>{move([f(t[0])+" "+f(t[1]) for t in top],T)}<g>{move([f(q/rad[0]) for q in rad],T,"scale")}')
