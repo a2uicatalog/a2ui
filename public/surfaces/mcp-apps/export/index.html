@@ -34,7 +34,9 @@
   @media (prefers-reduced-motion: reduce) { .ldw { transition: none; } }
   iframe { width: 100%; height: 80vh; border: 0; display: block; background: transparent; }
   footer { color: #97a0b2; font-size: .8rem; margin-top: 10px; } a { color: #8d98ff; }
+  .framed h1, .framed footer { display: none; }
 </style>
+<script>if (self !== top) document.documentElement.className = 'framed';</script>
 </head>
 <body>
 <main>
@@ -47,6 +49,10 @@
 </main>
 <script>
 (function () {
+  if (!/^(play\.a2uicatalog\.ai|localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)$/.test(location.hostname)) {
+    location.replace('https://play.a2uicatalog.ai/surfaces/mcp-apps/export/' + location.hash);
+    return;
+  }
   var st = document.getElementById('st'), fr = document.getElementById('view');
   var ldw = document.getElementById('ldw');
   function say(t, err) { st.textContent = t; st.className = err ? 'err' : ''; ldw.classList.add('done'); }

@@ -1,0 +1,2 @@
+# The export page (surfaces/mcp-apps/export/) loads the renderer by the path it has on a2uicatalog.ai; here the one copy is at the root.
+/surfaces/mcp-apps/renderer-bundle.html /renderer-bundle 302

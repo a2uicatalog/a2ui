@@ -273,7 +273,8 @@ generators:
   generate_atom_pages:
     script: scripts/generate_atom_pages.py
     source: atoms/schema.yaml + public/catalogue/renderer-matrix-v1.json (read only, via scripts/renderer_site.py) + atoms/renderer-logos/
-    outputs: [public/atoms/, public/renderers/, public/renderers.md]   # per-atom index.html pages (+ Renderers block), renderer hub and pages
+    outputs: [public/atoms/, public/renderers/, public/renderers.md,
+      public-play/surfaces/mcp-apps/export/, public-play/vendors/client-export/]   # per-atom index.html pages (+ Renderers block), renderer hub and pages; the film export page and its exporter, for the play address
     publish: ci (deploy.yml on push -> Cloudflare)
   gen_public_catalog:
     script: scripts/gen_public_catalog.py

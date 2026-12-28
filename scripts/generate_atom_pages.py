@@ -4821,7 +4821,13 @@ document.addEventListener('click', function (e) {{
 # the fragment (#p=, gzip + base64url; &k=mp4|gif starts that export). Here the film is painted into the
 # same-origin renderer bundle, the exporter (/vendors/client-export/, lazy-loaded) runs in the visitor's own
 # browser, and the file downloads normally. Nothing is uploaded or stored.
-MCP_APPS_EXPORT_HTML = """<!DOCTYPE html>
+#
+# The page is served from the play address. The same file is written to public/ and public-play/; on an address not listed
+# in the page (a2uicatalog.ai included) it forwards to the play address, fragment included, so existing links keep working.
+# schemaestro.com/export frames the page under its own header, so a framed page leaves its heading and footer out.
+EXPORT_ORIGIN = "https://play.a2uicatalog.ai"
+EXPORT_PAGE_FILES = ("client_export.min.js", "film_vtt.js", "LICENSES.md")
+MCP_APPS_EXPORT_HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -4842,7 +4848,9 @@ __LOADER_CSS__
   @media (prefers-reduced-motion: reduce) { .ldw { transition: none; } }
   iframe { width: 100%; height: 80vh; border: 0; display: block; background: transparent; }
   footer { color: #97a0b2; font-size: .8rem; margin-top: 10px; } a { color: #8d98ff; }
+  .framed h1, .framed footer { display: none; }
 </style>
+<script>if (self !== top) document.documentElement.className = 'framed';</script>
 </head>
 <body>
 <main>
@@ -4855,6 +4863,10 @@ __LOADER_CSS__
 </main>
 <script>
 (function () {
+  if (!/^(play\.a2uicatalog\.ai|localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)$/.test(location.hostname)) {
+    location.replace('__EXPORT_ORIGIN__/surfaces/mcp-apps/export/' + location.hash);
+    return;
+  }
   var st = document.getElementById('st'), fr = document.getElementById('view');
   var ldw = document.getElementById('ldw');
   function say(t, err) { st.textContent = t; st.className = err ? 'err' : ''; ldw.classList.add('done'); }
@@ -4941,7 +4953,7 @@ __LOADER_CSS__
 </script>
 </body>
 </html>
-"""
+""".replace("__EXPORT_ORIGIN__", EXPORT_ORIGIN)
 
 
 def _bundle_hash():
@@ -6126,14 +6138,25 @@ def main():
             .replace("__MCP_APPS_HOST_JS__", _mcp_apps_host_js("(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light')"))
             .replace("__MCP_GLOW__", _cursor_glow_html()))
         print(f"✓ full-screen playground → {play_dir}/index.html")
-        export_dir = surfaces_dir / "mcp-apps" / "export"
-        export_dir.mkdir(parents=True, exist_ok=True)
-        (export_dir / "index.html").write_text(MCP_APPS_EXPORT_HTML.replace("__LOADER_CSS__", LOADER_CSS).replace("__LOADER_HTML__", LOADER_HTML))
-        print(f"✓ film export page → {export_dir}/index.html")
+        write_export_page(surfaces_dir)
 
     print(f"✓ {count} atom pages → {OUTPUT_DIR}")
     print(f"✓ {len(surface_map)} surface pages → {surfaces_dir}")
     print(f"✓ index → {index_path}")
+
+
+def write_export_page(surfaces_dir):
+    """The film export page, for a2uicatalog.ai (forwards) and, with the exporter it loads, for the play address."""
+    page = MCP_APPS_EXPORT_HTML.replace("__LOADER_CSS__", LOADER_CSS).replace("__LOADER_HTML__", LOADER_HTML)
+    play = ROOT / "public-play"
+    for export_dir in (surfaces_dir / "mcp-apps" / "export", play / "surfaces" / "mcp-apps" / "export"):
+        export_dir.mkdir(parents=True, exist_ok=True)
+        (export_dir / "index.html").write_text(page)
+        print(f"✓ film export page → {export_dir}/index.html")
+    lib = play / "vendors" / "client-export"
+    lib.mkdir(parents=True, exist_ok=True)
+    for name in EXPORT_PAGE_FILES:
+        (lib / name).write_bytes((EXPORT_JS.parent / name).read_bytes())
 
 
 if __name__ == "__main__":

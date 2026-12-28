@@ -72,6 +72,24 @@
   Content-Type: text/markdown; charset=utf-8
   Access-Control-Allow-Origin: *
 
+# Framing and opener headers for the renderer, diagram and Amiga view files. MCP hosts are not affected: the MCP Worker reads
+# the text and the host serves it at its own address, without these headers.
+/surfaces/mcp-apps/renderer-bundle*
+  Content-Security-Policy: frame-ancestors 'self'
+  Cross-Origin-Opener-Policy: same-origin
+
+/surfaces/diagram-studio/view*
+  Content-Security-Policy: frame-ancestors 'self'
+  Cross-Origin-Opener-Policy: same-origin
+
+/surfaces/amiga/
+  Content-Security-Policy: frame-ancestors 'self'
+  Cross-Origin-Opener-Policy: same-origin
+
+/surfaces/amiga/index*
+  Content-Security-Policy: frame-ancestors 'self'
+  Cross-Origin-Opener-Policy: same-origin
+
 # RFC 8288 Link headers — site-wide discovery pointers to resources that are
 # genuinely the same on every page (sitemap, the RFC 9727 API catalog, the
 # OpenAPI spec). Per-page pointers (e.g. an atom page's own markdown twin)
