@@ -54,6 +54,7 @@ the render URL to open in a browser.
 """
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 
@@ -100,6 +101,11 @@ def _surface_id_of(msg: dict) -> str | None:
         if key in msg:
             return msg[key].get("surfaceId")
     return None
+
+
+def _sse_frame(event: dict) -> str:
+    # allow_nan=False: NaN and Infinity are not JSON, and a browser drops the whole record.
+    return f"event: {event['type']}\ndata: {json.dumps(event, allow_nan=False)}\n\n"
 
 
 def _is_query(msg: dict) -> bool:
@@ -171,12 +177,17 @@ class StatefulSurfaceExecutor(AgentExecutor):
             return
         try:
             events = adapt_to_agui_events(context_id, surface_id, msg,
-                                          surface_already_started=surface_already_started)
-        except Exception:
+                                          surface_already_started=surface_already_started,
+                                          data_model=self.state[(context_id, surface_id)]["dataModel"])
+            # Written out now, not when a page's queue is read: by then a
+            # later message may have changed the state these events point into.
+            frames = [_sse_frame(event) for event in events]
+        except Exception as e:
+            print(f"WARNING: live events for {surface_id!r} not sent: {e}", flush=True)
             return
-        for event in events:
+        for frame in frames:
             for q in subs:
-                q.put_nowait(event)
+                q.put_nowait(frame)
 
     def _warn_if_orphaned(self, key: tuple, component_id: str) -> None:
         """See orphaned_component_warnings' own docstring above. Called
@@ -211,6 +222,7 @@ class StatefulSurfaceExecutor(AgentExecutor):
             key = (context_id, sid)
             already_started = key in self.state
             try:
+                json.dumps(msg, allow_nan=False)  # what a page cannot be sent does not go into the state either
                 if "createSurface" in msg:
                     self.state[key] = surface_state_from_create(msg)
                 elif key in self.state:
@@ -377,6 +389,17 @@ async def serve_live_atoms_js(request):
     return FileResponse(path, media_type="application/javascript")
 
 
+_DEMO_ID = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _js_string(text: str) -> str:
+    """`text` as a JavaScript string literal, quotes included, that is safe
+    inside a <script> element: json.dumps leaves only ASCII, and without <, >
+    and & nothing in it can close the element or open a comment."""
+    return (json.dumps(text).replace("<", "\\u003c").replace(">", "\\u003e")
+            .replace("&", "\\u0026"))
+
+
 async def demo_page(request):
     """GET /demo/{context_id}/{surface_id} -- the visually compelling
     proof: live_step_tracker + agent_run_sketch, fed by a REAL A2A
@@ -385,9 +408,11 @@ async def demo_page(request):
     calls and prints this URL."""
     context_id = request.path_params["context_id"]
     surface_id = request.path_params["surface_id"]
+    if not (_DEMO_ID.fullmatch(context_id) and _DEMO_ID.fullmatch(surface_id)):
+        return HTMLResponse("<p>An id on this page is letters, digits, _ and - only.</p>", status_code=400)
     html = (Path(__file__).parent / "static" / "demo.html").read_text()
-    html = html.replace("__A2A_AGUI_STREAM_URL__", f"/agui-stream/{context_id}/{surface_id}")
-    html = html.replace("__A2A_RENDER_FRAGMENT_URL__", f"/render-fragment/{context_id}/{surface_id}")
+    html = html.replace("__A2A_AGUI_STREAM_URL__", _js_string(f"/agui-stream/{context_id}/{surface_id}"))
+    html = html.replace("__A2A_RENDER_FRAGMENT_URL__", _js_string(f"/render-fragment/{context_id}/{surface_id}"))
     return HTMLResponse(html)
 
 
@@ -410,8 +435,16 @@ async def agui_event_lines(context_id: str, surface_id: str):
     and the "in progress" state would never be visible (Gemini design
     review, 2026-08-24, confirmed this is a real risk, not a hypothetical
     one, and endorsed the pacing fix as an honest presentation-layer
-    choice, not a fabrication of what happened)."""
+    choice, not a fabrication of what happened).
+
+    A page that opens late, or connects again, first gets the data model as
+    it is now. Past events are not replayed."""
+    # No await between these two: nothing can be applied in the gap, so every
+    # change is either in the snapshot or in the queue, never both or neither.
     queue = executor.subscribe_agui(context_id, surface_id)
+    state = executor.state.get((context_id, surface_id))
+    snapshot = None if state is None else _sse_frame({"type": "StateSnapshot", "payload": {
+        "runId": context_id, "snapshot": state["dataModel"]}})
     try:
         # Real ASGI servers (and Starlette's own StreamingResponse) don't
         # flush response headers until the body generator produces its
@@ -422,9 +455,10 @@ async def agui_event_lines(context_id: str, surface_id: str):
         # against cloud-run-renderer/static/agent-tail-demo.html's real
         # wiring) gives every real caller that confirmation.
         yield "event: Connected\ndata: {\"type\": \"Connected\", \"payload\": {}}\n\n"
+        if snapshot is not None:
+            yield snapshot
         while True:
-            event = await queue.get()
-            yield f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
+            yield await queue.get()
             await asyncio.sleep(_AGUI_PACE_SECONDS)
     finally:
         executor.unsubscribe_agui(context_id, surface_id, queue)
@@ -477,8 +511,8 @@ async def sketch_submit(request):
     instant it connects; the actual Gemini planning + critique + drawing
     runs as a background task AFTER the redirect, giving the browser real
     time to load and subscribe before the first stroke is sent (live-
-    stream semantics: a late subscriber sees nothing retroactively,
-    proven in tests/test_agui_stream_endpoint.py) -- no artificial delay
+    stream semantics: a late subscriber gets the current data model but no
+    past events, proven in tests/test_agui_stream_endpoint.py) -- no artificial delay
     needed, Gemini's own real latency is the buffer."""
     form = await request.form()
     subject = (form.get("subject") or "").strip()

@@ -162,11 +162,15 @@ var _A2UI_V1_RUNTIME = function(root, model, sid) {
   // On a streamed surface the live data model is the surface store's (atoms_v1_decode.gs), so what
   // the user has typed survives the agent sending more components; otherwise the embedded copy.
   function live() { var st = window._A2UI_SURFACES && window._A2UI_SURFACES[sid]; return st && st.dataModel ? st.dataModel : model; }
-  function get(p) { var o = live(), k = keys(p); for (var i = 0; i < k.length; i++) { if (o == null) return undefined; o = o[k[i]]; } return o; }
+  // A path comes from the payload. Own entries only, defined rather than assigned, so /__proto__/x is
+  // ordinary data and typing in a field never writes to Object.prototype.
+  function has(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
+  function put(o, k, v) { Object.defineProperty(o, k, {value: v, enumerable: true, writable: true, configurable: true}); }
+  function get(p) { var o = live(), k = keys(p); for (var i = 0; i < k.length; i++) { if (!has(o, k[i])) return undefined; o = o[k[i]]; } return o; }
   function set(p, v) {
     var k = keys(p), o = live();
-    for (var i = 0; i < k.length - 1; i++) { if (o[k[i]] == null || typeof o[k[i]] !== 'object') o[k[i]] = {}; o = o[k[i]]; }
-    if (k.length) o[k[k.length - 1]] = v;
+    for (var i = 0; i < k.length - 1; i++) { if (!has(o, k[i]) || o[k[i]] == null || typeof o[k[i]] !== 'object') put(o, k[i], {}); o = o[k[i]]; }
+    if (k.length) put(o, k[k.length - 1], v);
   }
   function onEdit(e) {
     var el = e.target; if (!el || !el.getAttribute) return;

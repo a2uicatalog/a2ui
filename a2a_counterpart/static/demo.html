@@ -118,7 +118,7 @@ async function refreshLiveDrawing() {
   if (fragmentFetchInFlight) return;
   fragmentFetchInFlight = true;
   try {
-    const resp = await fetch("__A2A_RENDER_FRAGMENT_URL__");
+    const resp = await fetch(__A2A_RENDER_FRAGMENT_URL__);
     const html = await resp.text();
     if (html.trim()) liveDrawing.innerHTML = html;
   } catch (e) {
@@ -181,7 +181,7 @@ const runtime = A2UIStream.A2UIStreamRuntime({
 });
 
 setConnected(true);
-runtime.connect("__A2A_AGUI_STREAM_URL__").finally(() => setConnected(false));
+runtime.connect(__A2A_AGUI_STREAM_URL__).finally(() => setConnected(false));
 </script>
 </body>
 </html>

@@ -115,7 +115,7 @@ _RENDERERS['standings_table'] = function(b) {
         'var nameOf={};' +
         'if(Array.isArray(st.names)&&st.names.length){var nr=st.names[st.names.length-1];' +
           'Object.keys(nr).forEach(function(k){var m=k.match(/^p(\\d+)$/);if(m&&String(nr[k]).trim())nameOf[m[1]]=String(nr[k]).trim();});}' +
-        'var stats={};function P(n){if(!stats[n])stats[n]={n:n,played:0,w:0,d:0,l:0,pf:0,pa:0};return stats[n];}' +
+        'var stats=Object.create(null);function P(n){if(!stats[n])stats[n]={n:n,played:0,w:0,d:0,l:0,pf:0,pa:0};return stats[n];}' +
         'Object.keys(byRound).forEach(function(rk){var row=byRound[rk];' +
           'for(var mi=1;mi<=8;mi++){' +
             'var ta=row["m"+mi+"_team_a"],tb=row["m"+mi+"_team_b"];' +

@@ -18,6 +18,7 @@ component upsert-by-id, surface teardown) — a client SHOULD behave identically
 Exact shapes: https://a2ui.org/specification/v1.0-a2ui/ (server-to-client messages).
 """
 import copy
+import re
 from typing import Any, Dict, List, Optional, Callable
 
 from renderers.a2ui_v1 import A2UI_VERSION
@@ -78,42 +79,105 @@ def surface_state_from_create(msg: Dict[str, Any]) -> Dict[str, Any]:
         "catalogId": cs.get("catalogId"),
         "components": {c["id"]: dict(c) for c in cs.get("components", [])},
         # deep-copy: later pointer-patches must not mutate the source createSurface
-        "dataModel": copy.deepcopy(cs.get("dataModel", {})),
+        "dataModel": {} if cs.get("dataModel") is None else copy.deepcopy(cs["dataModel"]),
         "deleted": False,
     }
 
 
-def _pointer_tokens(path: str) -> List[str]:
-    if path in ("", "/"):
+def _pointer_tokens(path: Optional[str]) -> List[str]:
+    if path in (None, "", "/"):         # A2UI: the whole data model
         return []
-    return [t.replace("~1", "/").replace("~0", "~") for t in path.lstrip("/").split("/")]
+    toks = (path[1:] if path.startswith("/") else path).split("/")
+    if len(toks) > _MAX_DEPTH or _LOOSE_TILDE.search(path):
+        raise ValueError(f"not a JSON Pointer: {path[:80]!r}")
+    return [t.replace("~1", "/").replace("~0", "~") for t in toks]
 
 
-def _pointer_set(root: Dict[str, Any], path: str, value: Any) -> Dict[str, Any]:
+# The same limits and list rules as cloud-run-renderer/static/a2ui-stream-runtime.v1.js:
+# an update accepted here must be one the live page accepts too, with the same result.
+_MAX_DEPTH = 200
+_LOOSE_TILDE = re.compile(r"~(?![01])")
+_INDEX = re.compile(r"0|[1-9][0-9]*")
+
+
+def _key_in(node: Any, token: str, last: bool) -> Any:
+    """The key a pointer token names in `node`: an index in a list, a name in a
+    dict. "-" as the last token is the place after the end of a list."""
+    if not isinstance(node, list):
+        return token
+    if token == "-" and last:
+        return len(node)
+    if not _INDEX.fullmatch(token):
+        raise ValueError(f"not a list index: {token[:80]!r}")
+    return int(token)
+
+
+def _made(toks: List[str], value: Any) -> Any:
+    """`value` inside new containers for a path that is not there yet: a list
+    where an index comes next, as the official data model does, else a dict."""
+    for t in reversed(toks):
+        if t == "-" or re.fullmatch(r"[0-9]+", t):
+            if t.strip("0") not in ("", "-"):
+                raise ValueError(f"a list cannot begin at {t[:80]}")
+            value = [value]
+        else:
+            value = {t: value}
+    return value
+
+
+def _pointer_set(root: Any, path: Optional[str], value: Any) -> Any:
+    """All or nothing: everything that can be refused is refused before the
+    first change to `root`."""
     toks = _pointer_tokens(path)
+    value = copy.deepcopy(value)        # later patches must not reach into the message
     if not toks:                        # path '/' -> replace whole model
         return value if isinstance(value, dict) else {"": value}
     node = root
-    for t in toks[:-1]:
-        nxt = node.get(t)
-        if not isinstance(nxt, dict):
-            nxt = {}
-            node[t] = nxt
+    for i, t in enumerate(toks):
+        if not isinstance(node, (dict, list)):
+            raise ValueError(f"cannot set {path!r}: a plain value is in the way")
+        key = _key_in(node, t, i == len(toks) - 1)
+        if isinstance(node, list):
+            if key > len(node):
+                raise ValueError(f"list index {key} would leave a gap")
+            nxt = node[key] if key < len(node) else None
+        else:
+            nxt = node.get(key)
+        if i == len(toks) - 1 or nxt is None:
+            new = _made(toks[i + 1:], value)
+            if isinstance(node, list) and key == len(node):
+                node.append(new)
+            else:
+                node[key] = new
+            return root
         node = nxt
-    node[toks[-1]] = value
-    return root
 
 
-def _pointer_remove(root: Dict[str, Any], path: str) -> Dict[str, Any]:
+def pointer_place(root: Any, path: Optional[str]) -> Any:
+    """(container, key) of the entry `path` names, or (None, None) when there is
+    no such container. The entry itself may be absent."""
     toks = _pointer_tokens(path)
     if not toks:
-        return {}
+        return None, None
     node = root
-    for t in toks[:-1]:
-        node = node.get(t)
-        if not isinstance(node, dict):
-            return root                 # nothing to remove
-    node.pop(toks[-1], None)
+    for i, t in enumerate(toks):
+        if not isinstance(node, (dict, list)):
+            return None, None
+        key = _key_in(node, t, i == len(toks) - 1)
+        if i == len(toks) - 1:
+            return node, key
+        node = (node[key] if key < len(node) else None) if isinstance(node, list) else node.get(key)
+
+
+def _pointer_remove(root: Any, path: Optional[str]) -> Any:
+    if not _pointer_tokens(path):
+        return {}
+    node, key = pointer_place(root, path)
+    if isinstance(node, list):
+        if key < len(node):
+            node[key] = None            # the official data model empties the place and keeps the length
+    elif node is not None:
+        node.pop(key, None)
     return root
 
 

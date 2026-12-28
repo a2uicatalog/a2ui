@@ -18,17 +18,18 @@ def test_create_surface_emits_run_started_and_step_started():
     assert events == [
         {"type": "RunStarted", "payload": {"runId": "ctx1"}},
         {"type": "StepStarted", "payload": {"runId": "ctx1", "stepId": "s1"}},
+        {"type": "StateSnapshot", "payload": {"runId": "ctx1", "snapshot": {}}},
     ]
 
 
-def test_create_surface_is_a_noop_when_already_started():
+def test_create_surface_only_resets_the_data_when_already_started():
     """A second createSurface for the same (context, surface) -- e.g. a
     replay or a redundant message -- must not re-fire RunStarted, which
     would confuse live_step_tracker's own state machine."""
     surface = emit_surface({"title": "T", "blocks": [{"type": "body", "text": "hi"}]},
                            surface_id="s1")
     events = adapt_to_agui_events("ctx1", "s1", surface, surface_already_started=True)
-    assert events == []
+    assert events == [{"type": "StateSnapshot", "payload": {"runId": "ctx1", "snapshot": {}}}]
 
 
 def test_update_components_emits_tool_call_and_text_message_per_component():
@@ -84,7 +85,8 @@ def test_update_components_toolcallid_is_stable_across_separate_calls():
 def test_delete_surface_emits_run_finished():
     events = adapt_to_agui_events("ctx1", "s1", delete_surface("s1"),
                                   surface_already_started=True)
-    assert events == [{"type": "RunFinished", "payload": {"runId": "ctx1"}}]
+    assert events == [{"type": "StateSnapshot", "payload": {"runId": "ctx1", "snapshot": {}}},
+                      {"type": "RunFinished", "payload": {"runId": "ctx1"}}]
 
 
 def test_update_data_model_emits_state_delta_replace():
@@ -101,6 +103,18 @@ def test_update_data_model_with_null_value_emits_state_delta_remove():
         "runId": "ctx1", "delta": [{"op": "remove", "path": "/count"}]}}]
 
 
+def test_removing_a_list_entry_goes_out_as_replace_with_null():
+    """A2UI empties the place and keeps the length; RFC 6902's remove would
+    move the later entries up."""
+    def delta(path, model):
+        return [op for e in adapt_to_agui_events("ctx1", "s1", update_data_model("s1", None, path),
+                                                 surface_already_started=True, data_model=model)
+                for op in e["payload"]["delta"]]
+    assert delta("/l/0", {"l": [None, 2]}) == [{"op": "replace", "path": "/l/0", "value": None}]
+    assert delta("/l/5", {"l": [1, 2]}) == []  # past the end: nothing changed
+    assert delta("/m/0", {"m": {}}) == [{"op": "remove", "path": "/m/0"}]
+
+
 def test_update_data_model_can_carry_an_arbitrary_object_value():
     """The adapter makes no claim about CONTENT -- an agent can put
     anything in the data model (e.g. live_cost_trend's own real
@@ -109,6 +123,15 @@ def test_update_data_model_can_carry_an_arbitrary_object_value():
     msg = update_data_model("s1", value=[point], path="/points")
     events = adapt_to_agui_events("ctx1", "s1", msg, surface_already_started=True)
     assert events[0]["payload"]["delta"][0]["value"] == [point]
+
+
+def test_whole_model_updates_go_out_as_a_snapshot():
+    """A2UI's "/" is the whole data model; RFC 6901's "/" is the entry with an
+    empty name, so it cannot be a JSON Patch path."""
+    for path in ("/", ""):
+        msg = update_data_model("s1", value={"a": 1}, path=path)
+        assert adapt_to_agui_events("ctx1", "s1", msg, surface_already_started=True) == [
+            {"type": "StateSnapshot", "payload": {"runId": "ctx1", "snapshot": {"a": 1}}}]
 
 
 def test_the_full_composition_scenario_produces_a_coherent_agui_sequence():
@@ -134,7 +157,7 @@ def test_the_full_composition_scenario_produces_a_coherent_agui_sequence():
 
     types = [e["type"] for e in all_events]
     assert types == [
-        "RunStarted", "StepStarted",
+        "RunStarted", "StepStarted", "StateSnapshot",
         "ToolCallStart", "ToolCallResult",
         "TextMessageStart", "TextMessageContent", "TextMessageEnd",
         "ToolCallStart", "ToolCallResult",

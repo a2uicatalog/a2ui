@@ -45,9 +45,13 @@
   // "message" per the SSE spec when no `event:` line is present.
   function createSseParser(onRecord) {
     let buffer = '';
+    let afterCr = false; // the last chunk ended in \r: a \n that opens the next one belongs to it
     return {
       push(chunk) {
-        buffer += chunk;
+        if (chunk === '') return;
+        const text = afterCr && chunk[0] === '\n' ? chunk.slice(1) : chunk;
+        afterCr = chunk.endsWith('\r');
+        buffer += text.replace(/\r\n?/g, '\n'); // the SSE spec allows \n, \r\n and \r
         let idx;
         while ((idx = buffer.indexOf('\n\n')) !== -1) {
           const block = buffer.slice(0, idx);
@@ -56,7 +60,7 @@
           const dataLines = [];
           for (const line of block.split('\n')) {
             if (line.startsWith('event:')) record.event = line.slice(6).trim();
-            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+            else if (line.startsWith('data:')) dataLines.push(line.slice(line[5] === ' ' ? 6 : 5)); // spec: one leading space goes, no more
             else if (line.startsWith('id:')) record.id = line.slice(3).trim();
             // comment lines (":") and unrecognized fields are ignored, per spec
           }
@@ -69,74 +73,169 @@
 
   // ─── JSON Patch (RFC 6902), the subset AG-UI's own StateDelta uses ────
   // add / replace / remove / move / copy / test — dependency-free rather
-  // than pulling in a library for ~40 real lines.
-  function jsonPatchApply(doc, patch) {
+  // than pulling in a library. A container is copied the first time a patch
+  // changes it, and that copy takes the patch's later changes; the rest is
+  // shared. So a patch that fails half way changes nothing (RFC 6902
+  // section 5), and a long patch does not copy a long list once per step.
+  //
+  // jsonPatchApply(doc, patch, { upsert, keep }) returns the new document.
+  // Where `doc` can hold the result it is also changed in place, as before,
+  // unless keep is set: then `doc` stays as it was.
+  // upsert: A2UI's updateDataModel has no "add": setting a path that is not
+  // there creates it, and removing one that is not there does nothing. The
+  // live stream carries such updates as replace/remove, so the runtime
+  // applies StateDelta with upsert on. Without it, RFC 6902 to the letter.
+  const isObject = (v) => v !== null && typeof v === 'object';
+  const MAX_DEPTH = 200;
+  const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+  /** Defines rather than assigns, so that a "__proto__" key from the wire
+   * is an ordinary entry and never reaches Object.prototype. */
+  function putKey(o, k, value) {
+    Object.defineProperty(o, k, { value, enumerable: true, writable: true, configurable: true });
+  }
+
+  function cloneShallow(v) {
+    if (Array.isArray(v)) return v.slice();
+    const out = {};
+    for (const k of Object.keys(v)) putKey(out, k, v[k]);
+    return out;
+  }
+
+  function deepEqual(a, b) {
+    if (a === b) return true;
+    if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+    const ka = Object.keys(a);
+    return ka.length === Object.keys(b).length && ka.every((k) => hasOwn(b, k) && deepEqual(a[k], b[k]));
+  }
+
+  function jsonPatchApply(doc, patch, options) {
+    const upsert = Boolean(options && options.upsert);
+    if (!Array.isArray(patch)) throw new Error('A JSON Patch is a list of operations');
+    let next = doc;
+    let own = new WeakSet(); // the copies this patch made: only these may change in place
     for (const op of patch) {
+      if (!isObject(op)) throw new Error('A JSON Patch operation is an object');
       const path = parsePointer(op.path);
+      if ((op.op === 'add' || op.op === 'replace' || op.op === 'test') && !hasOwn(op, 'value')) {
+        throw new Error('JSON Patch ' + op.op + ' needs a value at ' + op.path);
+      }
       switch (op.op) {
-        case 'add':
-        case 'replace':
-          setAtPointer(doc, path, op.value);
-          break;
-        case 'remove':
-          removeAtPointer(doc, path);
-          break;
+        case 'add': next = edit(next, path, 'add', op.value, upsert, own); break;
+        case 'replace': next = edit(next, path, 'replace', op.value, upsert, own); break;
+        case 'remove': next = edit(next, path, 'remove', undefined, upsert, own); break;
         case 'move': {
-          const val = getAtPointer(doc, parsePointer(op.from));
-          removeAtPointer(doc, parsePointer(op.from));
-          setAtPointer(doc, path, val);
+          const from = parsePointer(op.from);
+          if (from.length < path.length && from.every((seg, i) => seg === path[i])) {
+            throw new Error('JSON Patch cannot move a value into itself: ' + op.from);
+          }
+          const val = getAtPointer(next, from, op.from);
+          next = from.length === 0 ? next : edit(next, from, 'remove', undefined, false, own);
+          next = edit(next, path, 'add', val, false, own);
           break;
         }
         case 'copy': {
-          const val = getAtPointer(doc, parsePointer(op.from));
-          setAtPointer(doc, path, val);
+          const val = getAtPointer(next, parsePointer(op.from), op.from);
+          if (isObject(val)) own = new WeakSet(); // it is now in two places, and a change to one is not a change to the other
+          next = edit(next, path, 'add', val === doc && isObject(doc) ? cloneShallow(doc) : val, false, own); // doc itself is refilled below: it may not end up inside itself
           break;
         }
-        case 'test': {
-          const val = getAtPointer(doc, path);
-          if (JSON.stringify(val) !== JSON.stringify(op.value)) {
+        case 'test':
+          if (!deepEqual(getAtPointer(next, path, op.path), op.value)) {
             throw new Error('JSON Patch test failed at ' + op.path);
           }
           break;
-        }
         default:
           throw new Error('Unsupported JSON Patch op: ' + op.op);
       }
     }
+    if (next === doc || (options && options.keep) || !isObject(doc) || !isObject(next) || Array.isArray(doc) !== Array.isArray(next)) return next;
+    if (Array.isArray(doc)) { doc.length = 0; for (const v of next) doc.push(v); return doc; }
+    for (const k of Object.keys(doc)) delete doc[k];
+    for (const k of Object.keys(next)) putKey(doc, k, next[k]);
     return doc;
   }
 
+  /** RFC 6901. "" is the whole document; "/" is the entry whose name is empty. */
   function parsePointer(pointer) {
-    if (pointer === '' || pointer === '/') return [];
-    return pointer.split('/').slice(1).map((seg) =>
+    if (pointer === '') return [];
+    if (typeof pointer !== 'string' || pointer[0] !== '/') throw new Error('Not a JSON Pointer: ' + pointer);
+    if (/~(?![01])/.test(pointer)) throw new Error('Not a JSON Pointer (a loose ~): ' + pointer);
+    const segments = pointer.split('/').slice(1);
+    if (segments.length > MAX_DEPTH) throw new Error('A JSON Pointer more than ' + MAX_DEPTH + ' deep');
+    return segments.map((seg) =>
       seg.replace(/~1/g, '/').replace(/~0/g, '~'));
   }
 
-  function getAtPointer(doc, path) {
+  function arrayIndex(seg, length, last) {
+    if (seg === '-' && last) return length;
+    if (!/^(0|[1-9]\d*)$/.test(seg)) throw new Error('Not an array index: ' + seg);
+    return Number(seg);
+  }
+
+  function getAtPointer(doc, path, name) {
     let cur = doc;
-    for (const seg of path) cur = cur == null ? undefined : cur[seg];
+    for (const seg of path) {
+      const at = Array.isArray(cur) ? arrayIndex(seg, cur.length, false) : seg;
+      if (!isObject(cur) || !hasOwn(cur, at)) throw new Error('JSON Patch: nothing at ' + name);
+      cur = cur[at];
+    }
     return cur;
   }
 
-  function setAtPointer(doc, path, value) {
-    if (path.length === 0) throw new Error('Cannot replace document root via patch');
-    let cur = doc;
-    for (let i = 0; i < path.length - 1; i++) {
-      const seg = path[i];
-      if (cur[seg] === undefined) cur[seg] = /^\d+$/.test(path[i + 1]) ? [] : {};
-      cur = cur[seg];
+  /** The document with one entry changed. Copies the containers on the way
+   * down, unless they are in `own`, and puts the copies there; everything
+   * beside them is shared with the document it came from. Nothing in `own`
+   * changes before the whole step is known to be possible. */
+  function edit(doc, path, how, value, upsert, own) {
+    if (path.length === 0) {
+      if (how === 'remove') { if (upsert) return {}; throw new Error('JSON Patch cannot remove the whole document'); }
+      return value;
     }
-    const last = path[path.length - 1];
-    if (Array.isArray(cur) && last === '-') cur.push(value);
-    else cur[last] = value;
-  }
-
-  function removeAtPointer(doc, path) {
-    let cur = doc;
-    for (let i = 0; i < path.length - 1; i++) cur = cur[path[i]];
-    const last = path[path.length - 1];
-    if (Array.isArray(cur)) cur.splice(Number(last), 1);
-    else delete cur[last];
+    const gone = () => { throw new Error('JSON Patch: nothing at /' + path.join('/')); };
+    const mine = (v) => { own.add(v); return v; };
+    const writable = (node) => (own.has(node) ? node : mine(cloneShallow(node)));
+    const nothing = {}; // says: a removal found nothing to remove
+    function made(rest) { // containers for a path that is not there yet
+      if (rest.length === 0) return value;
+      const inside = made(rest.slice(1));
+      if (/^\d+$/.test(rest[0]) || rest[0] === '-') {
+        if (rest[0] !== '-' && Number(rest[0]) > 0) throw new Error('JSON Patch: a list cannot begin at ' + rest[0]);
+        return mine([inside]);
+      }
+      const o = mine({});
+      putKey(o, rest[0], inside);
+      return o;
+    }
+    function go(node, i) {
+      const last = i === path.length - 1;
+      if (!isObject(node)) return how === 'remove' && upsert ? nothing : gone();
+      const list = Array.isArray(node);
+      const key = list ? arrayIndex(path[i], node.length, last && (how === 'add' || upsert)) : path[i];
+      const there = hasOwn(node, key);
+      if (last && list && how === 'add') {
+        if (key > node.length) gone();
+        const out = writable(node);
+        out.splice(key, 0, value);
+        return out;
+      }
+      if (!there && how === 'remove') return upsert ? nothing : gone();
+      if (!there && !(last && how === 'add') && !upsert) gone();
+      if (!there && list && key > node.length) gone(); // no holes
+      let inside;
+      if (last) inside = value;
+      else if (there && node[key] !== null) inside = go(node[key], i + 1);
+      else if (upsert && how !== 'remove') inside = made(path.slice(i + 1));
+      else inside = go(undefined, i + 1);
+      if (inside === nothing) return nothing;
+      const out = writable(node);
+      if (last && how === 'remove') { if (list) out.splice(key, 1); else delete out[key]; }
+      else if (list) out[key] = inside;
+      else putKey(out, key, inside);
+      return out;
+    }
+    const out = go(doc, 0);
+    return out === nothing ? doc : out;
   }
 
   // ─── Markdown-safe incremental text buffer ────────────────────────────
@@ -311,7 +410,11 @@
     let closed = false;
 
     const batcher = createBatcher(raf, caf, (batch) => {
-      for (const event of batch) dispatch(event);
+      for (const event of batch) {
+        try { dispatch(event); } catch (e) { // e.g. mountAtom threw: the events behind it still count
+          if (global.console) console.error('a2ui-stream-runtime: event dropped', event.type, e);
+        }
+      }
     });
 
     function dispatch(event) {
@@ -319,6 +422,7 @@
       const family = typeFamily(event.type);
       event.type_family = family;
       const key = routingKeyFor(event);
+      let patchError = null;
 
       // Snapshot events are a HARD RESET for their routing key, per the
       // brief's own correction — overrides any in-flight delta sequence,
@@ -327,9 +431,16 @@
         stateDocs.set(key, event.payload && event.payload.snapshot !== undefined
           ? event.payload.snapshot : (event.payload || {}));
       } else if (event.type === 'StateDelta') {
-        const doc = stateDocs.get(key) || {};
-        jsonPatchApply(doc, event.payload && event.payload.delta || []);
-        stateDocs.set(key, doc);
+        const doc = stateDocs.has(key) ? stateDocs.get(key) : {};
+        try {
+          stateDocs.set(key, jsonPatchApply(doc, event.payload && event.payload.delta || [], { upsert: true, keep: true })); // keep: a state already handed to an atom is not altered under it
+        } catch (e) {
+          // One bad update must not cost the events queued behind it, nor
+          // half-change the state. The last good state is kept, and the
+          // atom is told: its lifecycle is error until a snapshot comes.
+          patchError = e;
+          if (global.console) console.error('a2ui-stream-runtime: state update refused', key, e);
+        }
       }
 
       let entry = controllers.get(key);
@@ -338,13 +449,15 @@
         entry = { controller, lifecycle: LIFECYCLE.IDLE };
         controllers.set(key, entry);
       }
-      entry.lifecycle = nextLifecycleState(entry.lifecycle, event.type);
+      if (patchError) entry.lifecycle = LIFECYCLE.ERROR;
+      else if (event.type === 'StateSnapshot' && entry.lifecycle === LIFECYCLE.ERROR) entry.lifecycle = LIFECYCLE.STREAMING;
+      else entry.lifecycle = nextLifecycleState(entry.lifecycle, event.type);
       const snapshotDoc = stateDocs.get(key);
       try {
         entry.controller.onEvent(Object.assign({}, event, {
           lifecycle: entry.lifecycle,
           state: snapshotDoc,
-        }));
+        }, patchError ? { error: String(patchError.message) } : {}));
       } catch (e) {
         // A misbehaving atom controller must not take the whole runtime
         // down — matches the fail-open-for-the-OTHER-atoms, fail-visible-
@@ -362,7 +475,12 @@
       let event;
       try {
         const data = JSON.parse(record.data);
-        event = { type: record.event !== 'message' ? record.event : data.type, payload: data };
+        if (!isObject(data)) throw new Error('an event is a JSON object');
+        // Two shapes are on the wire: the fields themselves, and the
+        // {type, payload} envelope that a2a_counterpart/main.py sends.
+        const enveloped = typeof data.type === 'string' && isObject(data.payload) && !Array.isArray(data.payload);
+        event = { type: record.event !== 'message' ? record.event : data.type, payload: enveloped ? data.payload : data };
+        if (typeof event.type !== 'string') throw new Error('an event has a type');
       } catch (e) {
         if (global.console) console.error('a2ui-stream-runtime: unparseable SSE record', record, e);
         return;
@@ -384,6 +502,7 @@
           this._onConnectionError(e);
           return;
         }
+        if (resp.ok === false) { this._onConnectionError(new Error('the stream answered ' + resp.status)); return; }
         if (!resp.body) { this._onConnectionError(new Error('no response body / streaming not supported')); return; }
         const reader = resp.body.getReader();
         const decoder = new TextDecoder();

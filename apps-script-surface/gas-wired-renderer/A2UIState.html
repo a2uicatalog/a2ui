@@ -219,7 +219,9 @@ function _a2uiActionTransport(type, req, onOk, onFail) {
 var OUTPUT_WIRE_PROPS = { onChange: 1, onClick: 1, onToggle: 1, onRowClick: 1, onFlightClick: 1, onSearch: 1, onAssign: 1, setDone: 1, onReorder: 1 };
 
 function A2UIStateEngine(spec) {
-  this.nodes     = {};
+  // No prototype: ids and wire targets come from the payload, and in a plain {} the id "__proto__" is
+  // Object.prototype, so writing to it (RowBinder `into`, onAssign) wrote to every object on the page.
+  this.nodes     = Object.create(null);
   this.listeners = {};
   this._initPrimitives(spec.state_primitives || []);
   this._initActions(spec.actions || []);
@@ -303,8 +305,13 @@ A2UIStateEngine.prototype.applyA2uiUpdate = function(msg) {
     var node = this.nodes[nodeId];
     var base = (node.value && typeof node.value === 'object') ? JSON.parse(JSON.stringify(node.value)) : {};
     var t = base;
-    for (var i = 1; i < toks.length - 1; i++) { if (typeof t[toks[i]] !== 'object') t[toks[i]] = {}; t = t[toks[i]]; }
-    if ('value' in ud) t[toks[toks.length - 1]] = ud.value; else delete t[toks[toks.length - 1]];
+    // Own entries only, defined rather than assigned: /store/__proto__/x is data, never Object.prototype.
+    var put = function (o, k, v) { Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true }); };
+    for (var i = 1; i < toks.length - 1; i++) {
+      if (!Object.prototype.hasOwnProperty.call(t, toks[i]) || t[toks[i]] === null || typeof t[toks[i]] !== 'object') put(t, toks[i], {});
+      t = t[toks[i]];
+    }
+    if ('value' in ud) put(t, toks[toks.length - 1], ud.value); else delete t[toks[toks.length - 1]];
     this._set(nodeId, 'value', base);
   }
   return true;
@@ -1039,16 +1046,71 @@ A2UIStateEngine.prototype._initAction = function(p) {
   this.nodes[p.id] = node;
 };
 
+// Computed's `expr` is arithmetic over the declared inputs: numbers, + - * / ** and brackets, the
+// input names, and one-argument Math functions. It is read by this small parser and never handed to
+// the JavaScript engine: an expression comes from the payload, and a payload is not code.
+var _A2UI_EXPR_FN = { abs: 1, ceil: 1, floor: 1, round: 1, sqrt: 1, trunc: 1, sign: 1, exp: 1, log: 1, log2: 1, log10: 1, sin: 1, cos: 1, tan: 1 };
+var _A2UI_EXPR_CONST = { PI: 1, E: 1, LN2: 1, LN10: 1, SQRT2: 1 };
 function _a2uiSafeExpr(expr, vars) {
-  if (!/^[a-zA-Z0-9_\s\+\-\*\/\(\)\.]+$/.test(expr)) {
+  if (typeof expr !== 'string' || expr.length > 2000 || !/^[a-zA-Z0-9_\s\+\-\*\/\(\)\.]+$/.test(expr)) {
     console.warn('[A2UI] Computed: unsafe expression chars');
     return null;
   }
+  var own = function(o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  var toks = [], re = /\s+|(0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|([A-Za-z_][A-Za-z0-9_]*)|(\*\*|[-+*\/().])/g, m, at = 0;
+  while ((m = re.exec(expr)) !== null) {
+    if (m.index !== at) { toks = null; break; }
+    at = re.lastIndex;
+    if (m[1] !== undefined) toks.push({ n: Number(m[1]) });
+    else if (m[2] !== undefined) toks.push({ id: m[2] });
+    else if (m[3] !== undefined) toks.push({ op: m[3] });
+  }
   try {
-    var keys = Object.keys(vars);
-    var vals = keys.map(function(k) { return vars[k]; });
-    var fn = new Function(keys.join(','), 'return (' + expr + ')');
-    return fn.apply(null, vals);
+    if (!toks || at !== expr.length) throw new Error('not arithmetic');
+    var i = 0, depth = 0;
+    var op = function(o) { return i < toks.length && toks[i].op === o; };
+    var need = function(o) { if (!op(o)) throw new Error('expected ' + o); i++; };
+    var sum = function() {
+      var v = product();
+      while (op('+') || op('-')) { var o = toks[i++].op, r = product(); v = o === '+' ? v + r : v - r; }
+      return v;
+    };
+    var product = function() {
+      var v = unary();
+      while (op('*') || op('/')) { var o = toks[i++].op, r = unary(); v = o === '*' ? v * r : v / r; }
+      return v;
+    };
+    var unary = function() {
+      if (op('-')) { i++; return -unary(); }
+      if (op('+')) { i++; return +unary(); }
+      return power();
+    };
+    var power = function() {
+      var v = atom();
+      if (op('**')) { i++; v = Math.pow(v, unary()); }
+      return v;
+    };
+    var atom = function() {
+      if (++depth > 200) throw new Error('too deep');
+      var t = toks[i], v;
+      if (!t) throw new Error('unexpected end');
+      if (t.n !== undefined) { i++; v = t.n; }
+      else if (t.op === '(') { i++; v = sum(); need(')'); }
+      else if (t.id !== undefined && own(vars, t.id)) { i++; v = vars[t.id]; }
+      else if (t.id === 'Math') {
+        i++; need('.');
+        var name = toks[i] && toks[i].id; i++;
+        if (typeof name === 'string' && own(_A2UI_EXPR_FN, name)) { need('('); var arg = sum(); need(')'); v = Math[name](arg); }
+        else if (typeof name === 'string' && own(_A2UI_EXPR_CONST, name)) v = Math[name];
+        else throw new Error('unknown Math.' + name);
+      }
+      else throw new Error('unknown name ' + (t.id || t.op));
+      depth--;
+      return v;
+    };
+    var out = sum();
+    if (i !== toks.length) throw new Error('unexpected ' + (toks[i].id || toks[i].op || toks[i].n));
+    return out;
   } catch(e) {
     console.warn('[A2UI] Computed eval error: ' + e.message);
     return null;
@@ -1072,6 +1134,18 @@ function _a2uiFormatValue(val, fmt) {
 
 function _a2uiSanitize(str) {
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// A value a wire delivers to a link or a frame is an address, never code: http(s), mailto, tel, or one
+// with no scheme (a path on this site, "#..."). Anything else is treated as no address. The static
+// renderer holds payload URLs to the same rule (atom.gs, the payload guard).
+function _a2uiSafeUrl(val) {
+  if (val === null || val === undefined || val === false) return '';
+  var u = String(val).replace(/[\u0000-\u0020\u007f]+/g, function(m, at) { return at === 0 ? '' : m; });
+  var m = /^([a-zA-Z][a-zA-Z0-9+.\-]*):/.exec(u.replace(/[\t\n\r]/g, ''));
+  if (!m) return u;
+  var scheme = m[1].toLowerCase();
+  return (scheme === 'http' || scheme === 'https' || scheme === 'mailto' || scheme === 'tel') ? u : '';
 }
 
 // ─── DOM Bridge ───────────────────────────────────────────────────────────────
@@ -1171,6 +1245,7 @@ var _a2uiBridge = {
       // No repaint — this is the whole point of the atom.
       var frameEl = el.querySelector('[data-a2ui-frame]');
       var placeEl = el.querySelector('[data-a2ui-frame-placeholder]');
+      val = _a2uiSafeUrl(val);
       if (frameEl) {
         frameEl.src = val ? String(val) : 'about:blank';
         frameEl.style.display = val ? '' : 'none';
@@ -1178,8 +1253,10 @@ var _a2uiBridge = {
       if (placeEl) placeEl.style.display = val ? 'none' : 'flex';
     } else if (prop === 'href') {
       var a = el.tagName === 'A' ? el : el.querySelector('a');
+      val = _a2uiSafeUrl(val);
       if (a) { a.href = String(val); a.style.pointerEvents = val ? '' : 'none'; a.style.opacity = val ? '' : '0.4'; }
     } else if (prop === 'meetLink') {
+      val = _a2uiSafeUrl(val);
       var createBtn = el.querySelector('[data-meet-create]');
       var joinLink  = el.querySelector('[data-meet-join]');
       if (val) {
@@ -1190,9 +1267,11 @@ var _a2uiBridge = {
         if (joinLink)  joinLink.style.display = 'none';
       }
     } else if (prop === 'calLink') {
+      val = _a2uiSafeUrl(val);
       var calLink = el.querySelector('[data-meet-cal]');
       if (calLink) { calLink.href = String(val); calLink.style.display = val ? '' : 'none'; }
     } else if (prop === 'spaceUrl') {
+      val = _a2uiSafeUrl(val);
       var chatCreate = el.querySelector('[data-chat-create]');
       var chatJoin   = el.querySelector('[data-chat-join]');
       if (val) {
@@ -1702,7 +1781,7 @@ function _a2uiUpdatePhotoStepper(el, images) {
     var voters = slide.querySelector('.ps-voters');
     if (voters) voters.textContent = img.starred_by_display || '';
     var source = slide.querySelector('[class*="-source"]');
-    if (source && img.source_url) source.href = img.source_url;
+    if (source && _a2uiSafeUrl(img.source_url)) source.href = _a2uiSafeUrl(img.source_url);
   });
   // Deliberately NOT calling _a2uiBindRowClicks again here — unlike
   // _a2uiUpdatePhotoGrid, this function never removes or recreates the
@@ -2158,11 +2237,14 @@ if (typeof window.addEventListener === 'function') window.addEventListener('mess
           panel.style.cssText = 'position:absolute;top:44px;right:14px;max-width:46%;background:#07111f;border:1px solid #ffd50066;border-radius:8px;padding:8px 10px;font:11px/1.45 ui-monospace,monospace;color:#ffd500;pointer-events:none;';
           hud.appendChild(panel);
         }
+        // Text from the framing page: drawn as text, and the swatch only for a plain hex colour.
         var v = cmd.value, path = String(v.path || '/bricks/.../c').slice(0, 60);
+        var colour = (typeof v.value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v.value)) ? v.value : '';
+        var count = Number(v.count);
         panel.innerHTML = '<div style="color:#64748b;font-size:9px;letter-spacing:.05em;margin-bottom:3px;">AG-UI STATE_DELTA</div>' +
-          '<div>' + (v.op || 'replace') + ' <span style="color:#fff8e0">' + path + '</span></div>' +
-          (v.count > 1 ? '<div style="color:#94a3b8;">&times;' + v.count + ' bricks</div>' : '') +
-          (v.value ? '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;"><span style="width:10px;height:10px;border-radius:2px;background:' + v.value + ';display:inline-block;"></span>' + v.value + '</div>' : '');
+          '<div>' + _a2uiSanitize(String(v.op || 'replace').slice(0, 20)) + ' <span style="color:#fff8e0">' + _a2uiSanitize(path) + '</span></div>' +
+          (count > 1 ? '<div style="color:#94a3b8;">&times;' + Math.floor(count) + ' bricks</div>' : '') +
+          (colour ? '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;"><span style="width:10px;height:10px;border-radius:2px;background:' + colour + ';display:inline-block;"></span>' + colour + '</div>' : '');
       }
     }
   }

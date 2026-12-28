@@ -57,6 +57,47 @@ test('jsonPatchApply: test op throws on mismatch', () => {
   assert.throws(() => jsonPatchApply(doc, [{ op: 'test', path: '/a', value: 2 }]));
 });
 
+test('jsonPatchApply: a long patch copies a long list once, not once per operation', () => {
+  const doc = { l: Array.from({ length: 50 }, (_, i) => i) };
+  const ops = Array.from({ length: 500 }, (_, i) => ({ op: 'add', path: '/l/-', value: i }));
+  const slice = Array.prototype.slice;
+  let copies = 0;
+  Array.prototype.slice = function (...args) { if (this.length >= 50) copies += 1; return slice.apply(this, args); };
+  let out;
+  try { out = jsonPatchApply(doc, ops, { upsert: true, keep: true }); } finally { Array.prototype.slice = slice; }
+  assert.equal(copies, 1);
+  assert.equal(out.l.length, 550);
+  assert.equal(doc.l.length, 50, 'the document the patch started from is not changed');
+});
+
+test('jsonPatchApply: a copied value and its original change apart, within one patch', () => {
+  const out = jsonPatchApply({}, [
+    { op: 'add', path: '/a', value: { l: [1] } },
+    { op: 'add', path: '/a/l/-', value: 2 },
+    { op: 'copy', from: '/a', path: '/b' },
+    { op: 'add', path: '/a/l/-', value: 3 },
+    { op: 'add', path: '/b/l/0', value: 0 },
+    { op: 'copy', from: '', path: '/a/whole' }, // the document inside itself: a copy, not a loop
+  ], { keep: true });
+  const before = { a: { l: [1, 2, 3] }, b: { l: [0, 1, 2] } };
+  assert.deepEqual(out, { a: { l: [1, 2, 3], whole: before }, b: { l: [0, 1, 2] } });
+});
+
+test('jsonPatchApply: neither the patch nor a half-applied document is changed', () => {
+  const doc = { l: [1] };
+  const patch = [
+    { op: 'add', path: '/v', value: { l: [1] } },
+    { op: 'add', path: '/v/l/-', value: 2 },
+    { op: 'add', path: '/l/-', value: 2 },
+    { op: 'add', path: '/l/-', value: 3 },
+  ];
+  const sent = JSON.stringify(patch);
+  assert.throws(() => jsonPatchApply(doc, patch.concat({ op: 'test', path: '/l/0', value: 9 })));
+  assert.deepEqual(doc, { l: [1] });
+  assert.deepEqual(jsonPatchApply(doc, patch), { l: [1, 2, 3], v: { l: [1, 2] } });
+  assert.equal(JSON.stringify(patch), sent);
+});
+
 // ─── Markdown-safe append buffer ────────────────────────────────────────
 test('safe text buffer: holds back an unclosed code fence', () => {
   const buf = createSafeTextBuffer();
@@ -207,6 +248,44 @@ test('runtime: a NEW StateSnapshot is a hard reset, not a merge with prior delta
   h.flush();
   const last = h.events[h.events.length - 1].event.state;
   assert.deepEqual(last, { count: 0 }, 'the fresh snapshot must fully replace the doc, not merge onto it');
+});
+
+// ─── Runtime: the {type, payload} envelope a2a_counterpart/main.py sends ──
+const enveloped = (type, payload) => `event: ${type}\ndata: ${JSON.stringify({ type, payload })}\n\n`;
+const delta = (...ops) => enveloped('StateDelta', { runId: 'r1', delta: ops });
+
+test('runtime: an enveloped StateDelta reaches the state, under its own run', () => {
+  const h = makeRuntimeHarness();
+  h.runtime._ingestRawChunk(
+    enveloped('StateSnapshot', { runId: 'r1', snapshot: { count: 0, old: 1 } }) +
+    delta({ op: 'replace', path: '/count', value: 1 }, { op: 'add', path: '/new', value: 2 }, { op: 'remove', path: '/old' }));
+  h.flush();
+  assert.deepEqual(h.events[1].event.state, { count: 1, new: 2 });
+  assert.deepEqual(h.mounted, [{ family: 'state', key: 'state:r1' }]);
+});
+
+test('runtime: a refused StateDelta changes nothing and does not cost the ones behind it', () => {
+  const h = makeRuntimeHarness();
+  h.runtime._ingestRawChunk(
+    enveloped('StateSnapshot', { runId: 'r1', snapshot: { count: 0 } }) +
+    delta({ op: 'add', path: '/half', value: 1 }, { op: 'test', path: '/half', value: 2 }) +
+    delta({ op: 'replace', path: '/count', value: 3 }));
+  h.flush();
+  assert.equal(h.events[1].event.lifecycle, LIFECYCLE.ERROR);
+  assert.deepEqual(h.events[1].event.state, { count: 0 });
+  assert.deepEqual(h.events[2].event.state, { count: 3 });
+});
+
+test('runtime: a __proto__ path is an ordinary entry and never reaches Object.prototype', () => {
+  const h = makeRuntimeHarness();
+  h.runtime._ingestRawChunk(
+    delta({ op: 'add', path: '/__proto__/polluted', value: 'yes' }) +
+    delta({ op: 'add', path: '/constructor/prototype/polluted', value: 'yes' }));
+  h.flush();
+  const polluted = {}.polluted;
+  delete Object.prototype.polluted; // on a failure, keep it out of the other tests
+  assert.equal(polluted, undefined);
+  assert.ok(Object.prototype.hasOwnProperty.call(h.events[1].event.state, '__proto__'));
 });
 
 // ─── Runtime: a misbehaving controller never takes the whole runtime down ─

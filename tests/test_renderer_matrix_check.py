@@ -444,6 +444,17 @@ def test_exporter_behaviour_not_run_and_swap_refusals(tmp_path):
         exp.export_web("react", str(tmp_path), ["alpha"], "shipped", str(tmp_path), "F", "a" * 40)
 
 
+def test_results_carry_over_only_to_a_build_with_the_same_core_and_css():
+    build = {"core_sha256": CORE, "css_sha256": "b" * 64, "committed_bundle_sha256": "c" * 64,
+             "committed_bundle_equals_built": True, "committed_core_equals_built": True}
+    head = {"renderer": "react", "core_sha256": CORE, "css_sha256": "b" * 64, "renderer_bundle_sha256": "d" * 64, "facts": {"x": 1}}
+    exp.same_inputs(head, build)
+    assert head["renderer_bundle_sha256"] == "c" * 64 and head["facts"] == {"x": 1, "measured_build": exp.SAME_INPUTS}
+    for change in ({"core_sha256": "e" * 64}, {"css_sha256": "e" * 64}, {"committed_bundle_equals_built": False}):
+        with pytest.raises(SystemExit):
+            exp.same_inputs(dict(head), dict(build, **change))
+
+
 # ------------------------------------------------------------------ rules v4: deterministic mode
 
 

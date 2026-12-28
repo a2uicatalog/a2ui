@@ -20940,7 +20940,7 @@ return '<div data-a2ui-standings="' + wuid + '" style="overflow-x:auto;margin:1.
 'var nameOf={};' +
 'if(Array.isArray(st.names)&&st.names.length){var nr=st.names[st.names.length-1];' +
 'Object.keys(nr).forEach(function(k){var m=k.match(/^p(\\d+)$/);if(m&&String(nr[k]).trim())nameOf[m[1]]=String(nr[k]).trim();});}' +
-'var stats={};function P(n){if(!stats[n])stats[n]={n:n,played:0,w:0,d:0,l:0,pf:0,pa:0};return stats[n];}' +
+'var stats=Object.create(null);function P(n){if(!stats[n])stats[n]={n:n,played:0,w:0,d:0,l:0,pf:0,pa:0};return stats[n];}' +
 'Object.keys(byRound).forEach(function(rk){var row=byRound[rk];' +
 'for(var mi=1;mi<=8;mi++){' +
 'var ta=row["m"+mi+"_team_a"],tb=row["m"+mi+"_team_b"];' +
@@ -41478,7 +41478,7 @@ var idx = parseInt(key, 10);
 if (isNaN(idx)) return undefined;
 cur = cur[idx];
 } else if (typeof cur === 'object') {
-cur = cur[key];
+cur = Object.prototype.hasOwnProperty.call(cur, key) ? cur[key] : undefined;   // own entries only: /__proto__ is a miss
 } else {
 return undefined;
 }
@@ -41514,7 +41514,7 @@ var res = {};
 for (var k in val) res[k] = _a2uiResolveDynamic(val[k], model, scope);
 return res;
 }
-var _A2UI_SURFACES = (typeof window !== 'undefined') ? (window._A2UI_SURFACES = window._A2UI_SURFACES || {}) : {};
+var _A2UI_SURFACES = (typeof window !== 'undefined') ? (window._A2UI_SURFACES = window._A2UI_SURFACES || Object.create(null)) : Object.create(null);   // keyed by the message's surfaceId: no inherited names
 function _a2uiIsV1Message(m) {
 return !!m && typeof m === 'object' && (m.version === '1.0' || m.version === 'v1.0') &&
 !!(m.createSurface || m.updateComponents || m.updateDataModel || m.deleteSurface);
@@ -41538,7 +41538,7 @@ return;
 var inner = m.updateComponents || m.updateDataModel || m.deleteSurface;
 var st2 = _A2UI_SURFACES[inner.surfaceId];
 if (!st2) return;                          // an update for a surface never created: spec error, ignore
-U.applyUpdate(st2, m);
+try { U.applyUpdate(st2, m); } catch (e) { if (typeof console !== 'undefined') console.warn('[A2UI] update refused: ' + e.message); }
 last = inner.surfaceId;
 });
 var s = last != null ? _A2UI_SURFACES[last] : null;
@@ -41578,7 +41578,7 @@ if (surface && Array.isArray(surface.components)) {
 surface = Object.assign({}, surface, {components: _a2uiNormV1(surface.components)});
 }
 var interactive = false;
-var byId = {};
+var byId = Object.create(null);          // ids come from the message: no inherited names
 (surface.components || []).forEach(function(c) { byId[c.id] = c; });
 var model = surface.dataModel || {};
 function resolveNode(id, seen, scope) {
@@ -41661,8 +41661,8 @@ return o;
 return v;
 }
 var root = byId['root'];
-var rootNode = root ? resolveNode('root', {}, null) : null;
-if (rootNode) rootNode = finishRefs(rootNode, {});
+var rootNode = root ? resolveNode('root', Object.create(null), null) : null;
+if (rootNode) rootNode = finishRefs(rootNode, Object.create(null));
 var rootChildren = (rootNode && rootNode.blocks) ? rootNode.blocks : [];
 if (interactive) {
 rootChildren = rootChildren.concat([{type: 'A2uiSurfaceRuntime', component: 'A2uiSurfaceRuntime',
@@ -41811,11 +41811,15 @@ var _A2UI_V1_RUNTIME = function(root, model, sid) {
   // On a streamed surface the live data model is the surface store's (atoms_v1_decode.gs), so what
   // the user has typed survives the agent sending more components; otherwise the embedded copy.
   function live() { var st = window._A2UI_SURFACES && window._A2UI_SURFACES[sid]; return st && st.dataModel ? st.dataModel : model; }
-  function get(p) { var o = live(), k = keys(p); for (var i = 0; i < k.length; i++) { if (o == null) return undefined; o = o[k[i]]; } return o; }
+  // A path comes from the payload. Own entries only, defined rather than assigned, so /__proto__/x is
+  // ordinary data and typing in a field never writes to Object.prototype.
+  function has(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
+  function put(o, k, v) { Object.defineProperty(o, k, {value: v, enumerable: true, writable: true, configurable: true}); }
+  function get(p) { var o = live(), k = keys(p); for (var i = 0; i < k.length; i++) { if (!has(o, k[i])) return undefined; o = o[k[i]]; } return o; }
   function set(p, v) {
     var k = keys(p), o = live();
-    for (var i = 0; i < k.length - 1; i++) { if (o[k[i]] == null || typeof o[k[i]] !== 'object') o[k[i]] = {}; o = o[k[i]]; }
-    if (k.length) o[k[k.length - 1]] = v;
+    for (var i = 0; i < k.length - 1; i++) { if (!has(o, k[i]) || o[k[i]] == null || typeof o[k[i]] !== 'object') put(o, k[i], {}); o = o[k[i]]; }
+    if (k.length) put(o, k[k.length - 1], v);
   }
   function onEdit(e) {
     var el = e.target; if (!el || !el.getAttribute) return;
@@ -44286,7 +44290,7 @@ onOk({ ok: false, error: 'This app needs a backend this host cannot reach — it
 }
 var OUTPUT_WIRE_PROPS = { onChange: 1, onClick: 1, onToggle: 1, onRowClick: 1, onFlightClick: 1, onSearch: 1, onAssign: 1, setDone: 1, onReorder: 1 };
 function A2UIStateEngine(spec) {
-this.nodes     = {};
+this.nodes     = Object.create(null);
 this.listeners = {};
 this._initPrimitives(spec.state_primitives || []);
 this._initActions(spec.actions || []);
@@ -44350,8 +44354,12 @@ this._set(nodeId, 'value', ('value' in ud) ? ud.value : null);
 var node = this.nodes[nodeId];
 var base = (node.value && typeof node.value === 'object') ? JSON.parse(JSON.stringify(node.value)) : {};
 var t = base;
-for (var i = 1; i < toks.length - 1; i++) { if (typeof t[toks[i]] !== 'object') t[toks[i]] = {}; t = t[toks[i]]; }
-if ('value' in ud) t[toks[toks.length - 1]] = ud.value; else delete t[toks[toks.length - 1]];
+var put = function (o, k, v) { Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true }); };
+for (var i = 1; i < toks.length - 1; i++) {
+if (!Object.prototype.hasOwnProperty.call(t, toks[i]) || t[toks[i]] === null || typeof t[toks[i]] !== 'object') put(t, toks[i], {});
+t = t[toks[i]];
+}
+if ('value' in ud) put(t, toks[toks.length - 1], ud.value); else delete t[toks[toks.length - 1]];
 this._set(nodeId, 'value', base);
 }
 return true;
@@ -44964,16 +44972,68 @@ appConfig: (window.__A2UI_SCHEMA__ || {}).app || {} }, _onOk, _onFail);
 };
 this.nodes[p.id] = node;
 };
+var _A2UI_EXPR_FN = { abs: 1, ceil: 1, floor: 1, round: 1, sqrt: 1, trunc: 1, sign: 1, exp: 1, log: 1, log2: 1, log10: 1, sin: 1, cos: 1, tan: 1 };
+var _A2UI_EXPR_CONST = { PI: 1, E: 1, LN2: 1, LN10: 1, SQRT2: 1 };
 function _a2uiSafeExpr(expr, vars) {
-if (!/^[a-zA-Z0-9_\s\+\-\*\/\(\)\.]+$/.test(expr)) {
+if (typeof expr !== 'string' || expr.length > 2000 || !/^[a-zA-Z0-9_\s\+\-\*\/\(\)\.]+$/.test(expr)) {
 console.warn('[A2UI] Computed: unsafe expression chars');
 return null;
 }
+var own = function(o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+var toks = [], re = /\s+|(0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|([A-Za-z_][A-Za-z0-9_]*)|(\*\*|[-+*\/().])/g, m, at = 0;
+while ((m = re.exec(expr)) !== null) {
+if (m.index !== at) { toks = null; break; }
+at = re.lastIndex;
+if (m[1] !== undefined) toks.push({ n: Number(m[1]) });
+else if (m[2] !== undefined) toks.push({ id: m[2] });
+else if (m[3] !== undefined) toks.push({ op: m[3] });
+}
 try {
-var keys = Object.keys(vars);
-var vals = keys.map(function(k) { return vars[k]; });
-var fn = new Function(keys.join(','), 'return (' + expr + ')');
-return fn.apply(null, vals);
+if (!toks || at !== expr.length) throw new Error('not arithmetic');
+var i = 0, depth = 0;
+var op = function(o) { return i < toks.length && toks[i].op === o; };
+var need = function(o) { if (!op(o)) throw new Error('expected ' + o); i++; };
+var sum = function() {
+var v = product();
+while (op('+') || op('-')) { var o = toks[i++].op, r = product(); v = o === '+' ? v + r : v - r; }
+return v;
+};
+var product = function() {
+var v = unary();
+while (op('*') || op('/')) { var o = toks[i++].op, r = unary(); v = o === '*' ? v * r : v / r; }
+return v;
+};
+var unary = function() {
+if (op('-')) { i++; return -unary(); }
+if (op('+')) { i++; return +unary(); }
+return power();
+};
+var power = function() {
+var v = atom();
+if (op('**')) { i++; v = Math.pow(v, unary()); }
+return v;
+};
+var atom = function() {
+if (++depth > 200) throw new Error('too deep');
+var t = toks[i], v;
+if (!t) throw new Error('unexpected end');
+if (t.n !== undefined) { i++; v = t.n; }
+else if (t.op === '(') { i++; v = sum(); need(')'); }
+else if (t.id !== undefined && own(vars, t.id)) { i++; v = vars[t.id]; }
+else if (t.id === 'Math') {
+i++; need('.');
+var name = toks[i] && toks[i].id; i++;
+if (typeof name === 'string' && own(_A2UI_EXPR_FN, name)) { need('('); var arg = sum(); need(')'); v = Math[name](arg); }
+else if (typeof name === 'string' && own(_A2UI_EXPR_CONST, name)) v = Math[name];
+else throw new Error('unknown Math.' + name);
+}
+else throw new Error('unknown name ' + (t.id || t.op));
+depth--;
+return v;
+};
+var out = sum();
+if (i !== toks.length) throw new Error('unexpected ' + (toks[i].id || toks[i].op || toks[i].n));
+return out;
 } catch(e) {
 console.warn('[A2UI] Computed eval error: ' + e.message);
 return null;
@@ -44995,6 +45055,14 @@ return String(val);
 }
 function _a2uiSanitize(str) {
 return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function _a2uiSafeUrl(val) {
+if (val === null || val === undefined || val === false) return '';
+var u = String(val).replace(/[\u0000-\u0020\u007f]+/g, function(m, at) { return at === 0 ? '' : m; });
+var m = /^([a-zA-Z][a-zA-Z0-9+.\-]*):/.exec(u.replace(/[\t\n\r]/g, ''));
+if (!m) return u;
+var scheme = m[1].toLowerCase();
+return (scheme === 'http' || scheme === 'https' || scheme === 'mailto' || scheme === 'tel') ? u : '';
 }
 var _a2uiBridge = {
 setProp: function(id, prop, val) {
@@ -45076,6 +45144,7 @@ el.setAttribute('data-subject-id', val == null ? '' : String(val));
 } else if (prop === 'src') {
 var frameEl = el.querySelector('[data-a2ui-frame]');
 var placeEl = el.querySelector('[data-a2ui-frame-placeholder]');
+val = _a2uiSafeUrl(val);
 if (frameEl) {
 frameEl.src = val ? String(val) : 'about:blank';
 frameEl.style.display = val ? '' : 'none';
@@ -45083,8 +45152,10 @@ frameEl.style.display = val ? '' : 'none';
 if (placeEl) placeEl.style.display = val ? 'none' : 'flex';
 } else if (prop === 'href') {
 var a = el.tagName === 'A' ? el : el.querySelector('a');
+val = _a2uiSafeUrl(val);
 if (a) { a.href = String(val); a.style.pointerEvents = val ? '' : 'none'; a.style.opacity = val ? '' : '0.4'; }
 } else if (prop === 'meetLink') {
+val = _a2uiSafeUrl(val);
 var createBtn = el.querySelector('[data-meet-create]');
 var joinLink  = el.querySelector('[data-meet-join]');
 if (val) {
@@ -45095,9 +45166,11 @@ if (createBtn) createBtn.style.display = '';
 if (joinLink)  joinLink.style.display = 'none';
 }
 } else if (prop === 'calLink') {
+val = _a2uiSafeUrl(val);
 var calLink = el.querySelector('[data-meet-cal]');
 if (calLink) { calLink.href = String(val); calLink.style.display = val ? '' : 'none'; }
 } else if (prop === 'spaceUrl') {
+val = _a2uiSafeUrl(val);
 var chatCreate = el.querySelector('[data-chat-create]');
 var chatJoin   = el.querySelector('[data-chat-join]');
 if (val) {
@@ -45531,7 +45604,7 @@ voteBtn.textContent = img.active ? '★ Starred — tap to unstar' : '☆ Star t
 var voters = slide.querySelector('.ps-voters');
 if (voters) voters.textContent = img.starred_by_display || '';
 var source = slide.querySelector('[class*="-source"]');
-if (source && img.source_url) source.href = img.source_url;
+if (source && _a2uiSafeUrl(img.source_url)) source.href = _a2uiSafeUrl(img.source_url);
 });
 }
 function _a2uiUpdateChatCard(el, rows) {
@@ -45870,10 +45943,12 @@ panel.style.cssText = 'position:absolute;top:44px;right:14px;max-width:46%;backg
 hud.appendChild(panel);
 }
 var v = cmd.value, path = String(v.path || '/bricks/.../c').slice(0, 60);
+var colour = (typeof v.value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v.value)) ? v.value : '';
+var count = Number(v.count);
 panel.innerHTML = '<div style="color:#64748b;font-size:9px;letter-spacing:.05em;margin-bottom:3px;">AG-UI STATE_DELTA</div>' +
-'<div>' + (v.op || 'replace') + ' <span style="color:#fff8e0">' + path + '</span></div>' +
-(v.count > 1 ? '<div style="color:#94a3b8;">&times;' + v.count + ' bricks</div>' : '') +
-(v.value ? '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;"><span style="width:10px;height:10px;border-radius:2px;background:' + v.value + ';display:inline-block;"></span>' + v.value + '</div>' : '');
+'<div>' + _a2uiSanitize(String(v.op || 'replace').slice(0, 20)) + ' <span style="color:#fff8e0">' + _a2uiSanitize(path) + '</span></div>' +
+(count > 1 ? '<div style="color:#94a3b8;">&times;' + Math.floor(count) + ' bricks</div>' : '') +
+(colour ? '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;"><span style="width:10px;height:10px;border-radius:2px;background:' + colour + ';display:inline-block;"></span>' + colour + '</div>' : '');
 }
 }
 }
@@ -45886,42 +45961,77 @@ if (frames[i].contentWindow) frames[i].contentWindow.postMessage(cmd, '*');
 
 // ==== A2uiUpdates.html ====
 (function (global) {
+var MAX_DEPTH = 200;
+function isObject(v) { return v !== null && typeof v === 'object'; }
+function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
+function put(o, k, value) {
+Object.defineProperty(o, k, { value: value, enumerable: true, writable: true, configurable: true });
+}
+function copy(v) { return isObject(v) ? JSON.parse(JSON.stringify(v)) : v; }
 function tokens(path) {
-if (path === '' || path === '/') return [];
-return path.replace(/^\//, '').split('/')
-.map(function (t) { return t.replace(/~1/g, '/').replace(/~0/g, '~'); });
+if (path == null || path === '' || path === '/') return [];      // A2UI: the whole data model
+if (typeof path !== 'string') throw new Error('not a JSON Pointer');
+var toks = path.replace(/^\//, '').split('/');
+if (toks.length > MAX_DEPTH || /~(?![01])/.test(path)) throw new Error('not a JSON Pointer: ' + path.slice(0, 80));
+return toks.map(function (t) { return t.replace(/~1/g, '/').replace(/~0/g, '~'); });
+}
+function keyIn(node, token, last) {
+if (!Array.isArray(node)) return token;
+if (token === '-' && last) return node.length;
+if (!/^(0|[1-9][0-9]*)$/.test(token)) throw new Error('not a list index: ' + token.slice(0, 80));
+return Number(token);
+}
+function made(toks, value) {
+for (var i = toks.length - 1; i >= 0; i--) {
+if (/^(-|[0-9]+)$/.test(toks[i])) {
+if (/[1-9]/.test(toks[i])) throw new Error('a list cannot begin at ' + toks[i].slice(0, 80));
+value = [value];
+} else {
+var o = {};
+put(o, toks[i], value);
+value = o;
+}
+}
+return value;
 }
 function pointerSet(root, path, value) {
 var toks = tokens(path);
+value = copy(value);                      // later patches must not reach into the message
 if (!toks.length) {                       // path '/' -> replace whole data model
-return (value && typeof value === 'object' && !Array.isArray(value)) ? value : { '': value };
+return (isObject(value) && !Array.isArray(value)) ? value : { '': value };
 }
 var node = root;
-for (var i = 0; i < toks.length - 1; i++) {
-var t = toks[i];
-if (!node[t] || typeof node[t] !== 'object') node[t] = {};   // auto-vivify
-node = node[t];
-}
-node[toks[toks.length - 1]] = value;
+for (var i = 0; i < toks.length; i++) {
+if (!isObject(node)) throw new Error('cannot set ' + path.slice(0, 80) + ': a plain value is in the way');
+var last = i === toks.length - 1, key = keyIn(node, toks[i], last);
+if (Array.isArray(node) && key > node.length) throw new Error('list index ' + key + ' would leave a gap');
+var next = own(node, key);
+if (last || next == null) {
+put(node, key, made(toks.slice(i + 1), value));
 return root;
+}
+node = next;
+}
 }
 function pointerRemove(root, path) {
 var toks = tokens(path);
 if (!toks.length) return {};
 var node = root;
-for (var i = 0; i < toks.length - 1; i++) {
-node = node[toks[i]];
-if (!node || typeof node !== 'object') return root;          // nothing to remove
+for (var i = 0; i < toks.length; i++) {
+if (!isObject(node)) return root;                            // nothing to remove
+var last = i === toks.length - 1, key = keyIn(node, toks[i], last);
+if (!last) { node = own(node, key); continue; }
+if (!Array.isArray(node)) delete node[key];
+else if (key < node.length) node[key] = null;                // empties the place, keeps the length
 }
-delete node[toks[toks.length - 1]];
 return root;
 }
 function stateFromCreate(msg) {
-var cs = msg.createSurface, comps = {};
+var cs = msg.createSurface, comps = Object.create(null);   // ids come from the message: no inherited names
 (cs.components || []).forEach(function (c) { comps[c.id] = Object.assign({}, c); });
 return {
 surfaceId: cs.surfaceId, catalogId: cs.catalogId || null,
-components: comps, dataModel: JSON.parse(JSON.stringify(cs.dataModel || {})), deleted: false
+components: comps, dataModel: cs.dataModel == null ? {} : copy(cs.dataModel), deleted: false
 };
 }
 function guard(state, inner) {
@@ -45935,12 +46045,12 @@ var uc = msg.updateComponents; guard(state, uc);
 (uc.components || []).forEach(function (c) { state.components[c.id] = Object.assign({}, c); });
 } else if (msg.updateDataModel) {
 var ud = msg.updateDataModel; guard(state, ud);
-var path = ud.path || '/';
+var path = ud.path;
 if (ud.value == null) state.dataModel = pointerRemove(state.dataModel, path);
 else state.dataModel = pointerSet(state.dataModel, path, ud.value);
 } else if (msg.deleteSurface) {
 guard(state, msg.deleteSurface);
-state.deleted = true; state.components = {}; state.dataModel = {};
+state.deleted = true; state.components = Object.create(null); state.dataModel = {};
 } else {
 throw new Error('not an incremental update message');
 }

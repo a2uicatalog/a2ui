@@ -69,6 +69,7 @@ events = adapt_to_agui_events(
     surface_id,       # the A2UI surfaceId this message targets
     a2ui_message,      # one real v1.0 message: createSurface / updateComponents / updateDataModel / deleteSurface
     surface_already_started=...,  # caller's own knowledge of whether RunStarted/StepStarted already fired for this (context_id, surface_id)
+    data_model=...,   # optional: the data model after this message was applied; needed to report a removed list entry correctly
 )
 # -> list[dict], each {"type": "<AG-UI event name>", "payload": {...}}, possibly empty
 ```
@@ -82,11 +83,11 @@ whatever executor/transport you're already using.
 
 | A2UI v1.0 message | AG-UI event(s) emitted | Powers |
 |---|---|---|
-| `createSurface` (first time per surface) | `RunStarted` + `StepStarted` | `live_step_tracker` |
+| `createSurface` | `RunStarted` + `StepStarted` the first time per surface, and always a `StateSnapshot` | `live_step_tracker` |
 | `updateComponents` | `ToolCallStart` + `ToolCallResult` per touched component id | `live_step_tracker`, `agent_run_sketch` |
 | `updateComponents` with a string `text` field | ALSO `TextMessageStart` + `TextMessageContent` + `TextMessageEnd` (one self-contained "typing burst" per update — see below) | `streaming_text` |
-| `deleteSurface` | `RunFinished` | `live_step_tracker`, `agent_run_sketch` |
-| `updateDataModel` | `StateDelta` (one real RFC 6902 JSON Patch op — `remove` if `value` is `None`, else `replace`) | `live_cost_trend`, `mountTokenBudgetMeter` |
+| `deleteSurface` | an empty `StateSnapshot`, then `RunFinished` | `live_step_tracker`, `agent_run_sketch` |
+| `updateDataModel` | `StateDelta` (one real RFC 6902 JSON Patch op — `remove` if `value` is `None`, else `replace`; removing a list entry is a `replace` with `null`, because A2UI keeps the list's length) | `live_cost_trend`, `mountTokenBudgetMeter` |
 
 **On the text mapping (Phase 5.3)**: this is deliberately NOT true
 character-by-character LLM streaming. Each real A2A `updateComponents`

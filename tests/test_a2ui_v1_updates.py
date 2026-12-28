@@ -74,6 +74,32 @@ def test_update_data_model_pointer_patch():
     assert st["dataModel"]["a"]["b"]["c"] == 9
 
 
+@pytest.mark.parametrize("path", [
+    "/a/b/5", "/a/01", "/a/b/c/7/d", "/n/x", "/l/9", "/l/01", "/l/x", "/l/-/x", "/a~b", "/" + "/".join("x" * 201)])
+def test_a_refused_set_changes_nothing(path):
+    st = {"surfaceId": "s1", "components": {}, "dataModel": {"n": 1, "l": [1]}}
+    with pytest.raises(ValueError):
+        apply_update(st, update_data_model("s1", value=1, path=path))
+    assert st["dataModel"] == {"n": 1, "l": [1]}
+
+
+@pytest.mark.parametrize("path, model", [
+    ("/a/0", {"a": [1]}), ("/a/00", {"a": [1]}), ("/a/-", {"a": [1]}), ("/a/-/k", {"a": [{"k": 1}]}),
+    ("//a", {"": {"a": 1}}), ("a/b", {"a": {"b": 1}}), ("/a~1b", {"a/b": 1}), (None, {"": 1})])
+def test_paths_that_are_not_there_yet(path, model):
+    st = {"surfaceId": "s1", "components": {}, "dataModel": {}}
+    assert apply_update(st, update_data_model("s1", value=1, path=path))["dataModel"] == model
+
+
+def test_later_patches_do_not_change_the_message_a_value_came_in():
+    st = surface_state_from_create(BASE)
+    msg = update_data_model("s1", value={"l": [1, 2]}, path="/v")
+    apply_update(st, msg)
+    apply_update(st, update_data_model("s1", value=None, path="/v/l/0"))
+    assert st["dataModel"]["v"] == {"l": [None, 2]}
+    assert msg["updateDataModel"]["value"] == {"l": [1, 2]}
+
+
 def test_update_data_model_whole_replace_and_remove():
     st = surface_state_from_create(BASE)
     apply_update(st, update_data_model("s1", value={"fresh": True}, path="/"))

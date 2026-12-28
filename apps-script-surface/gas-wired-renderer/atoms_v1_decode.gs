@@ -29,7 +29,7 @@ function _a2uiPtrGet(model, pointer) {
       if (isNaN(idx)) return undefined;
       cur = cur[idx];
     } else if (typeof cur === 'object') {
-      cur = cur[key];
+      cur = Object.prototype.hasOwnProperty.call(cur, key) ? cur[key] : undefined;   // own entries only: /__proto__ is a miss
     } else {
       return undefined;
     }
@@ -85,7 +85,7 @@ function _a2uiResolveDynamic(val, model, scope) {
 // {title, theme, blocks} for the surface the messages touched last. Client-side only: GAS ?p=
 // pages are one static payload and keep using _rehydrateV1Surface directly. v1.0 only: v0.9 is
 // something we emit as a downgrade, never accept (Curtis, 2026-10-05).
-var _A2UI_SURFACES = (typeof window !== 'undefined') ? (window._A2UI_SURFACES = window._A2UI_SURFACES || {}) : {};
+var _A2UI_SURFACES = (typeof window !== 'undefined') ? (window._A2UI_SURFACES = window._A2UI_SURFACES || Object.create(null)) : Object.create(null);   // keyed by the message's surfaceId: no inherited names
 
 function _a2uiIsV1Message(m) {
   return !!m && typeof m === 'object' && (m.version === '1.0' || m.version === 'v1.0') &&
@@ -111,7 +111,8 @@ function _a2uiAcceptV1(payload) {
     var inner = m.updateComponents || m.updateDataModel || m.deleteSurface;
     var st2 = _A2UI_SURFACES[inner.surfaceId];
     if (!st2) return;                          // an update for a surface never created: spec error, ignore
-    U.applyUpdate(st2, m);
+    // A refused update (a bad path) changes nothing; the messages after it still apply.
+    try { U.applyUpdate(st2, m); } catch (e) { if (typeof console !== 'undefined') console.warn('[A2UI] update refused: ' + e.message); }
     last = inner.surfaceId;
   });
   var s = last != null ? _A2UI_SURFACES[last] : null;
@@ -162,7 +163,7 @@ function _rehydrateV1Surface(surface) {
     surface = Object.assign({}, surface, {components: _a2uiNormV1(surface.components)});
   }
   var interactive = false;
-  var byId = {};
+  var byId = Object.create(null);          // ids come from the message: no inherited names
   (surface.components || []).forEach(function(c) { byId[c.id] = c; });
   var model = surface.dataModel || {};
 
@@ -281,8 +282,8 @@ function _rehydrateV1Surface(surface) {
   }
 
   var root = byId['root'];
-  var rootNode = root ? resolveNode('root', {}, null) : null;
-  if (rootNode) rootNode = finishRefs(rootNode, {});
+  var rootNode = root ? resolveNode('root', Object.create(null), null) : null;
+  if (rootNode) rootNode = finishRefs(rootNode, Object.create(null));
   var rootChildren = (rootNode && rootNode.blocks) ? rootNode.blocks : [];
   if (interactive) {
     rootChildren = rootChildren.concat([{type: 'A2uiSurfaceRuntime', component: 'A2uiSurfaceRuntime',

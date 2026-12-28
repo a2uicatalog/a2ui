@@ -7,44 +7,86 @@
 // Node-testable (tests/test_a2ui_updates_js.mjs); wired into the poll loop at
 // deploy time. Exposes global A2uiUpdates.{stateFromCreate, applyUpdate}.
 (function (global) {
+  // Paths and lists follow the Python reference and a2ui-stream-runtime.v1.js: an update one of them
+  // refuses, all refuse, and a refused update changes nothing. Only an object's OWN entries are read and
+  // entries are defined, not assigned, so a path such as /__proto__/x is ordinary data and never reaches
+  // Object.prototype (which every object on the page shares).
+  var MAX_DEPTH = 200;
+  function isObject(v) { return v !== null && typeof v === 'object'; }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
+  function put(o, k, value) {
+    Object.defineProperty(o, k, { value: value, enumerable: true, writable: true, configurable: true });
+  }
+  function copy(v) { return isObject(v) ? JSON.parse(JSON.stringify(v)) : v; }
   function tokens(path) {
-    if (path === '' || path === '/') return [];
-    return path.replace(/^\//, '').split('/')
-      .map(function (t) { return t.replace(/~1/g, '/').replace(/~0/g, '~'); });
+    if (path == null || path === '' || path === '/') return [];      // A2UI: the whole data model
+    if (typeof path !== 'string') throw new Error('not a JSON Pointer');
+    var toks = path.replace(/^\//, '').split('/');
+    if (toks.length > MAX_DEPTH || /~(?![01])/.test(path)) throw new Error('not a JSON Pointer: ' + path.slice(0, 80));
+    return toks.map(function (t) { return t.replace(/~1/g, '/').replace(/~0/g, '~'); });
+  }
+  // The key a token names in `node`: an index in a list, a name in an object. "-" as the last token is
+  // the place after the end of a list.
+  function keyIn(node, token, last) {
+    if (!Array.isArray(node)) return token;
+    if (token === '-' && last) return node.length;
+    if (!/^(0|[1-9][0-9]*)$/.test(token)) throw new Error('not a list index: ' + token.slice(0, 80));
+    return Number(token);
+  }
+  // `value` inside new containers for a path that is not there yet: a list where an index comes next.
+  function made(toks, value) {
+    for (var i = toks.length - 1; i >= 0; i--) {
+      if (/^(-|[0-9]+)$/.test(toks[i])) {
+        if (/[1-9]/.test(toks[i])) throw new Error('a list cannot begin at ' + toks[i].slice(0, 80));
+        value = [value];
+      } else {
+        var o = {};
+        put(o, toks[i], value);
+        value = o;
+      }
+    }
+    return value;
   }
   function pointerSet(root, path, value) {
     var toks = tokens(path);
+    value = copy(value);                      // later patches must not reach into the message
     if (!toks.length) {                       // path '/' -> replace whole data model
-      return (value && typeof value === 'object' && !Array.isArray(value)) ? value : { '': value };
+      return (isObject(value) && !Array.isArray(value)) ? value : { '': value };
     }
     var node = root;
-    for (var i = 0; i < toks.length - 1; i++) {
-      var t = toks[i];
-      if (!node[t] || typeof node[t] !== 'object') node[t] = {};   // auto-vivify
-      node = node[t];
+    for (var i = 0; i < toks.length; i++) {
+      if (!isObject(node)) throw new Error('cannot set ' + path.slice(0, 80) + ': a plain value is in the way');
+      var last = i === toks.length - 1, key = keyIn(node, toks[i], last);
+      if (Array.isArray(node) && key > node.length) throw new Error('list index ' + key + ' would leave a gap');
+      var next = own(node, key);
+      if (last || next == null) {
+        put(node, key, made(toks.slice(i + 1), value));
+        return root;
+      }
+      node = next;
     }
-    node[toks[toks.length - 1]] = value;
-    return root;
   }
   function pointerRemove(root, path) {
     var toks = tokens(path);
     if (!toks.length) return {};
     var node = root;
-    for (var i = 0; i < toks.length - 1; i++) {
-      node = node[toks[i]];
-      if (!node || typeof node !== 'object') return root;          // nothing to remove
+    for (var i = 0; i < toks.length; i++) {
+      if (!isObject(node)) return root;                            // nothing to remove
+      var last = i === toks.length - 1, key = keyIn(node, toks[i], last);
+      if (!last) { node = own(node, key); continue; }
+      if (!Array.isArray(node)) delete node[key];
+      else if (key < node.length) node[key] = null;                // empties the place, keeps the length
     }
-    delete node[toks[toks.length - 1]];
     return root;
   }
   function stateFromCreate(msg) {
-    var cs = msg.createSurface, comps = {};
+    var cs = msg.createSurface, comps = Object.create(null);   // ids come from the message: no inherited names
     (cs.components || []).forEach(function (c) { comps[c.id] = Object.assign({}, c); });
     return {
       surfaceId: cs.surfaceId, catalogId: cs.catalogId || null,
       // deep-copy the data model so later pointer-patches never mutate the source
       // createSurface message (it may be cached / re-rendered)
-      components: comps, dataModel: JSON.parse(JSON.stringify(cs.dataModel || {})), deleted: false
+      components: comps, dataModel: cs.dataModel == null ? {} : copy(cs.dataModel), deleted: false
     };
   }
   function guard(state, inner) {
@@ -58,7 +100,7 @@
       (uc.components || []).forEach(function (c) { state.components[c.id] = Object.assign({}, c); });
     } else if (msg.updateDataModel) {
       var ud = msg.updateDataModel; guard(state, ud);
-      var path = ud.path || '/';
+      var path = ud.path;
       // 2026-08-24: `value` is REQUIRED on the real schema and the real
       // delete signal is an EXPLICIT null, not the key being absent
       // (confirmed by reading json/agent_to_renderer.json's
@@ -68,7 +110,7 @@
       else state.dataModel = pointerSet(state.dataModel, path, ud.value);
     } else if (msg.deleteSurface) {
       guard(state, msg.deleteSurface);
-      state.deleted = true; state.components = {}; state.dataModel = {};
+      state.deleted = true; state.components = Object.create(null); state.dataModel = {};
     } else {
       throw new Error('not an incremental update message');
     }

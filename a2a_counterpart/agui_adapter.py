@@ -57,7 +57,9 @@ Mapping (each justified on its own):
     corrected before building). updateDataModel's own {path, value} shape
     maps directly onto ONE JSON Patch op -- no diffing needed, the real
     wire message already IS a patch: value is None -> "remove" op,
-    otherwise "replace". This makes NO claim about what the data model
+    otherwise "replace". One exception: A2UI removing a LIST entry empties
+    the place and keeps the length, where RFC 6902's "remove" moves the
+    later entries up, so that goes out as "replace" with null. This makes NO claim about what the data model
     CONTAINS -- an agent could put step counts, token/cost tracking,
     anything -- the adapter stays a generic, content-agnostic translator;
     it's the agent author's choice what winds up on screen.
@@ -73,6 +75,8 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Dict, List
 
+from renderers.a2ui_v1_updates import pointer_place
+
 
 def _tool_call_id(surface_id: str, component_id: str) -> str:
     """Stable across repeated updates to the SAME component -- a real
@@ -81,14 +85,24 @@ def _tool_call_id(surface_id: str, component_id: str) -> str:
     return hashlib.sha256(f"{surface_id}:{component_id}".encode()).hexdigest()[:12]
 
 
+def _snapshot(context_id: str, model: Any) -> Dict[str, Any]:
+    return {"type": "StateSnapshot", "payload": {"runId": context_id, "snapshot": model}}
+
+
 def adapt_to_agui_events(context_id: str, surface_id: str,
                          a2ui_message: Dict[str, Any],
-                         *, surface_already_started: bool) -> List[Dict[str, Any]]:
+                         *, surface_already_started: bool,
+                         data_model: Any = None) -> List[Dict[str, Any]]:
     """`surface_already_started`: caller's own knowledge of whether
     RunStarted/StepStarted were already emitted for this (context_id,
     surfaceId) -- this function does not keep its own state (kept pure),
     the caller (StatefulSurfaceExecutor, which already tracks this exact
-    surface's lifecycle) is the natural place for that bookkeeping."""
+    surface's lifecycle) is the natural place for that bookkeeping.
+
+    `data_model`: the surface's data model AFTER this message was applied.
+    Snapshots carry it, and it tells a list entry from a map entry on a
+    removal. Without it the message alone is used, and every removal goes
+    out as a plain "remove"."""
     events: List[Dict[str, Any]] = []
 
     if "createSurface" in a2ui_message:
@@ -96,6 +110,10 @@ def adapt_to_agui_events(context_id: str, surface_id: str,
             events.append({"type": "RunStarted", "payload": {"runId": context_id}})
             events.append({"type": "StepStarted",
                            "payload": {"runId": context_id, "stepId": surface_id}})
+        # The data a surface is created with is where every later delta starts
+        # from. Sent when empty too: a re-create must clear what the page had.
+        model = data_model if data_model is not None else a2ui_message["createSurface"].get("dataModel")
+        events.append(_snapshot(context_id, {} if model is None else model))
         return events
 
     if "updateComponents" in a2ui_message:
@@ -124,6 +142,7 @@ def adapt_to_agui_events(context_id: str, surface_id: str,
         return events
 
     if "deleteSurface" in a2ui_message:
+        events.append(_snapshot(context_id, {}))
         events.append({"type": "RunFinished", "payload": {"runId": context_id}})
         return events
 
@@ -131,8 +150,22 @@ def adapt_to_agui_events(context_id: str, surface_id: str,
         ud = a2ui_message["updateDataModel"]
         path = ud.get("path", "/")
         value = ud.get("value")
+        # A2UI: "/" (or "", or no path) is the whole data model. In RFC 6901
+        # "/" is the entry with an empty name, so it cannot go out as a patch.
+        if path in ("", "/", None):
+            model = data_model if data_model is not None else value
+            events.append(_snapshot(context_id, {} if model is None else model))
+            return events
+        # A2UI also takes a path without its first slash, relative to the root.
+        path = path if path.startswith("/") else "/" + path
         patch_op = {"op": "remove", "path": path} if value is None else \
                    {"op": "replace", "path": path, "value": value}
+        if value is None and data_model is not None:
+            node, key = pointer_place(data_model, path)
+            if isinstance(node, list):
+                if key >= len(node):
+                    return events  # nothing was there, nothing changed
+                patch_op = {"op": "replace", "path": path, "value": None}
         events.append({"type": "StateDelta",
                        "payload": {"runId": context_id, "delta": [patch_op]}})
         return events

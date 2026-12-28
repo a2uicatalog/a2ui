@@ -68,6 +68,8 @@ HELP_COMPOSE = {
     "not_measured": "no per-atom data (no example payload)",
 }
 PRE = "Measured on a pre-merge build, re-measurement pending."
+SAME_INPUTS = ("Measured on an earlier build, not on the shipped bundle itself. The two files the harness measures, the renderer core and "
+               "the atom stylesheet, are byte-identical in both; the parts of the bundle that differ are not covered by this matrix.")
 BUILD_NOTE = {
     "preview-unmerged": PRE,
     "private-build": "Measured on a private, unpublished build of the renderer; it cannot be reproduced from a public commit.",
@@ -192,6 +194,8 @@ def why_html(e):
 
 def build_note(reg):
     m = reg.get("measurement")
+    if m and (m.get("facts") or {}).get("measured_build") == "earlier_build_same_core_and_css":
+        return SAME_INPUTS
     return BUILD_NOTE.get(m["measured_on"], "") if m else ""
 
 
@@ -424,8 +428,8 @@ def renderer_parts(m, rid, link):
         items.append("<li>Not run: dark mode, 360 px, an Android device or emulator, spec v1.0.</li>")
     dt = (ms.get("facts") or {}).get("determinism")
     if dt:
-        items.append("<li>Deterministic mode: every shot was taken twice on the shipped build (frozen Date, virtual clock, seeded random, fixed raster settings). %d of %d renderer-and-environment cells are byte-identical; the other %d differ in one or two atoms by at most %d pixels of dither (channel-sum delta at most %d of 765) and pass the pixel rule. So pixel results are plain pass or fail with no allowance list. The custom-text check is also deterministic (two identical passes). This holds only for a fixed id order and %d-case chunking (chunk 1 against chunk 12 differs for %d of %d test atoms), on the slicer image that took the baselines; the old local custom runner is not deterministic. Painting and visible text (and behaviour where it was run) still come from one separate, non-deterministic run.</li>" % (
-            dt["byte_identical_cells"], dt["cells"], dt["cells"] - dt["byte_identical_cells"], dt["dither_max_pixels"], dt["dither_max_delta_of_765"], dt["chunk_size"], dt["chunk_1_vs_12_differs_atoms"], dt["chunk_test_atoms"]))
+        items.append("<li>Deterministic mode: every shot was taken twice on the same build (frozen Date, virtual clock, seeded random, fixed raster settings). %d of %d renderer-and-environment cells are byte-identical; in the rest, one or two atoms differ by at most %d pixels of dither (channel-sum delta at most %d of 765) and pass the pixel rule. So pixel results are plain pass or fail with no allowance list. The custom-text check is also deterministic (two identical passes). This holds only for a fixed id order and %d-case chunking (chunk 1 against chunk 12 differs for %d of %d test atoms), on the slicer image that took the baselines; the old local custom runner is not deterministic. Painting and visible text (and behaviour where it was run) still come from one separate, non-deterministic run.</li>" % (
+            dt["byte_identical_cells"], dt["cells"], dt["dither_max_pixels"], dt["dither_max_delta_of_765"], dt["chunk_size"], dt["chunk_1_vs_12_differs_atoms"], dt["chunk_test_atoms"]))
         nr = [a for a in atoms if "seeded_random_order_differs" in atoms[a][rid].get("notes", [])]
         if nr:
             items.append("<li>%s: %s are drawn with a note: their random draws are consumed per renderer, so parity with React is excluded for them. Open item: reseed per case in the slicer.</li>" % (

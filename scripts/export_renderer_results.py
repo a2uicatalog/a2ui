@@ -71,8 +71,8 @@ WEB = {
                  {"a2ui-vue": "0.9.5", "vue": "3.5.13", "@a2ui/web_core": "0.9.1"}),
 }
 # CopilotKit 1.87.0 on A2UI 1.0: custom + four pixel lanes only (no behaviour lane was run).
-CK187 = {"dir": "m5-ck187", "unstable": "m5-ck-gate/unstable/ck.json", "date": "2026-12-24",
-         "version": "@copilotkit/a2ui-renderer 1.87.0 (A2UI 1.0, web_core 0.15.0)", "run_id": "copilotkit-1.87.0-20261224"}
+CK187 = {"dir": "m5-ck187", "unstable": "m5-ck-gate/unstable/ck.json", "date": "2026-12-28",
+         "version": "@copilotkit/a2ui-renderer 1.87.0 (A2UI 1.0, web_core 0.15.0)", "run_id": "copilotkit-1.87.0-20261228"}
 CK187_LANES = [("light480", "pixel", "raw_pixel.json", 480), ("dark480", "pixel_dark", "raw_pixel_dark.json", 480),
                ("light360", "pixel_360", "raw_pixel_360.json", 360), ("dark360", "pixel_dark360", "raw_pixel_dark360.json", 360)]
 STRICT_PAINTED_DIR = "a2ui-react-all/review4"  # harness module that defines loose/strict/broken (read-only import)
@@ -81,14 +81,15 @@ COMPOSE_VERSION = "a2ui-kmp 1.0.0-alpha02 (third-party Kotlin Multiplatform rebu
 # Deterministic (det) mode inputs. det key per renderer id; React is the reference and has no parity entry.
 DET_KEY = {"lit": "lit", "angular": "ang", "a2ui-vue": "vue"}
 DET_LANES = {"light480": "pixel", "dark480": "pixel_dark", "light360": "pixel_360", "dark360": "pixel_dark360"}
-DET_DATE = "2026-12-24"
+DET_DATE = "2026-12-28"
 # the two atoms whose Math.random draws are consumed per renderer by the page-global seeded sequence: pixel and text
 # parity vs React are excluded (recorded with a note code, never as a failure). Open item: reseed per case in the slicer.
 RANDOM_ATOMS = {"gmail_unread_count", "match_exercise"}
 NOTE_RANDOM = "seeded_random_order_differs"
-DET_FACTS = {"mode": "det-ab", "runs": 2, "chunk_size": 12, "fixed_id_order_required": True, "byte_identical_cells": 16, "cells": 20,
-             "rule_identical_cells": 20, "dither_max_pixels": 14, "dither_max_delta_of_765": 2,
+DET_FACTS = {"mode": "det-ab", "runs": 2, "chunk_size": 12, "fixed_id_order_required": True, "byte_identical_cells": 19, "cells": 20,
+             "rule_identical_cells": 20, "dither_max_pixels": 15, "dither_max_delta_of_765": 2,
              "chunk_1_vs_12_differs_atoms": 10, "chunk_test_atoms": 33}
+SAME_INPUTS = "earlier_build_same_core_and_css"
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -499,6 +500,18 @@ def export_compose(work, public, measured_on):
     return head, atoms
 
 
+def same_inputs(head, build):
+    """Results of an earlier build, for a build whose measured inputs did not change. The harness runs the core script and
+    the atom stylesheet, never the whole bundle; when both hashes equal those of `build` (extract_repo output) the results
+    hold for it. Records that build's bundle hash and says in `facts` that the run itself was on an earlier build."""
+    if not build.get("committed_bundle_equals_built") or not build.get("committed_core_equals_built"):
+        sys.exit("--same-inputs-build: the committed bundle is not the built one")
+    if not head.get("core_sha256") or (head["core_sha256"], head["css_sha256"]) != (build["core_sha256"], build["css_sha256"]):
+        sys.exit("%s: core or stylesheet differs from the measured one; a new measurement is needed" % head["renderer"])
+    head["renderer_bundle_sha256"] = build["committed_bundle_sha256"]
+    head["facts"] = dict(head.get("facts") or {}, measured_build=SAME_INPUTS)
+
+
 def dump(head, atoms):
     """Header fields, then one line per atom: stable, diff-friendly, deterministic."""
     lines = ["{"]
@@ -531,6 +544,9 @@ def main():
     ap.add_argument("--measured-on", default="shipped", choices=["shipped", "preview-unmerged"],
                     help="web runs: shipped needs --commit (the public SHA the run was measured on)")
     ap.add_argument("--commit", default="f111cde17643744f1e4145297b79c6fa84df38c5", help="public SHA of the shipped commit")
+    ap.add_argument("--same-inputs-build", default="",
+                    help="web runs of an earlier build: extract_repo JSON of the build to export for; refused unless core and css hashes are equal. "
+                         "Needs --measured-on preview-unmerged (the run was not on the shipped commit)")
     ap.add_argument("--flutter-measured-on", default="private-build", choices=["shipped", "preview-unmerged", "private-build", "unrecorded"])
     ap.add_argument("--compose-measured-on", default="release-package")
     ap.add_argument("--only", default="")
@@ -543,6 +559,8 @@ def main():
     manifest = load(manifest_path) if os.path.exists(manifest_path) else {"schema": "a2ui-renderer-results-manifest/1", "renderers": {}}
     if a.measured_on == "shipped" and not SHA40.match(a.commit):
         sys.exit("--commit must be a 40-hex public SHA")
+    if a.same_inputs_build and a.measured_on == "shipped":
+        sys.exit("--same-inputs-build: the run was on an earlier build, so --measured-on cannot be shipped")
     jobs = list(WEB) + ["copilotkit", "flutter", "compose"]
     for rid in jobs:
         if only and rid not in only:
@@ -557,6 +575,8 @@ def main():
             head, atoms = export_web_det(rid, a.work, public, a.measured_on, a.web_root, a.web_run, a.commit, a.det_dir)
         else:
             head, atoms = export_web(rid, a.work, public, a.measured_on, a.web_root, a.web_run, a.commit)
+        if a.same_inputs_build and rid not in ("flutter", "compose"):
+            same_inputs(head, load(a.same_inputs_build))
         text = dump(head, atoms)
         name = rid + ".json"
         with open(os.path.join(a.out, name), "w", encoding="utf8") as f:
