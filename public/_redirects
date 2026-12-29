@@ -19,6 +19,8 @@
 /api-reference /docs/ 301
 /docs /docs/ 301
 /docs/api /docs/ 301
+/sandbox /docs/sandbox/ 301
+/docs/sandbox /docs/sandbox/ 301
 /documentation /docs/ 301
 /swagger /docs/ 301
 /swagger-ui /docs/ 301

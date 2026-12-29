@@ -161,6 +161,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JsonRpcResponse'
+  /api/sandbox:
+    servers:
+    - url: https://a2uicatalog.ai
+      description: Production
+    get:
+      tags:
+      - render
+      operationId: describeSandbox
+      summary: Sandbox description and remaining sandbox allowance
+      description: 'What the sandbox server offers. The RateLimit headers report the
+        caller''s remaining sandbox allowance (20 render requests per IP per day);
+        this GET spends none of it. Guide: https://a2uicatalog.ai/docs/sandbox/'
+      responses:
+        '200':
+          description: Sandbox description
+          headers:
+            X-API-Version:
+              $ref: '#/components/headers/ApiVersion'
+            Deprecation:
+              $ref: '#/components/headers/Deprecation'
+            Sunset:
+              $ref: '#/components/headers/Sunset'
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/XRateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/XRateLimitRemaining'
+            RateLimit-Policy:
+              $ref: '#/components/headers/RateLimitPolicy'
+            RateLimit:
+              $ref: '#/components/headers/RateLimit'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                - sandbox
+                - sandbox_routes
+                - daily_allowance_per_ip
+                properties:
+                  ok:
+                    type: boolean
+                  sandbox:
+                    type: boolean
+                  description:
+                    type: string
+                  sandbox_routes:
+                    type: array
+                    items:
+                      type: string
+                  daily_allowance_per_ip:
+                    type: integer
+                  documentation:
+                    type: string
+                    format: uri
+                  openapi:
+                    type: string
+                    format: uri
+      parameters:
+      - $ref: '#/components/parameters/ApiVersion'
   /spec.json:
     get:
       tags:

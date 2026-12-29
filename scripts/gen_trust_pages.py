@@ -27,7 +27,7 @@ import generate_atom_pages as _site  # the site's shared chrome: header, tokens,
 
 # Which top-nav item is current for each page. The developer/API docs live under "Docs";
 # About / Contact / Privacy are not a nav destination, so none is highlighted.
-_NAV_ACTIVE = {"developers": "docs", "docs": "docs", "api-docs": "docs", "auth": "docs",
+_NAV_ACTIVE = {"developers": "docs", "docs": "docs", "docs/sandbox": "docs", "api-docs": "docs", "auth": "docs",
                "webhooks": "docs", "versioning": "docs", "pricing": "docs", "sdks": "docs"}
 PUBLIC = os.path.join(ROOT, "public")
 BASE = "https://a2uicatalog.ai"
@@ -180,7 +180,7 @@ specification</a>. Packages: <a href="/sdks/">SDKs &amp; client libraries</a>. G
 <a href="/developers/">developer portal</a>.</p>
 
 <h2 id="sandbox">Sandbox and test mode</h2>
-<p>Sandbox server: <code>https://a2uicatalog.ai/api/sandbox</code>. It serves the render routes with the same code on its own allowance of 20 requests per IP per day, so test calls never spend the production one: <code>POST https://a2uicatalog.ai/api/sandbox/api/render</code>, <code>.../api/render/batch</code> and <code>.../api/render/jobs</code>. Every reply carries <code>X-A2UI-Sandbox: true</code>.</p>
+<p>Sandbox server: <code>https://a2uicatalog.ai/api/sandbox</code>. It serves the render routes with the same code on its own allowance of 20 requests per IP per day, so test calls never spend the production one: <code>POST https://a2uicatalog.ai/api/sandbox/api/render</code>, <code>.../api/render/batch</code> and <code>.../api/render/jobs</code>. Every reply carries <code>X-A2UI-Sandbox: true</code>. Guide: <a href="/docs/sandbox/">API sandbox</a>.</p>
 <p>Production is also safe to test against: the REST endpoints hold no production data: /api/render, /api/render/batch, /api/render/jobs, /api/compose and /api/data are side-effect free, so a test call against production cannot change anything; its only cost is quota. To try payloads by hand, use the MCP Apps playground at <a href="https://a2uicatalog.ai/surfaces/mcp-apps/">a2uicatalog.ai/surfaces/mcp-apps</a>. On the MCP server, every tool that stores,
 sends or deletes something is annotated <code>readOnlyHint: false</code>; the read-only tools are safe to call freely
 while building an integration.</p>
@@ -217,6 +217,50 @@ while building an integration.</p>
 <li><a href="/.well-known/api-catalog">RFC 9727 API Catalog</a> — linkset of all API surfaces</li>
 <li><a href="/.well-known/ard.json">ARD Discovery Catalog</a> — AI Resource Discovery index</li>
 </ul>"""),
+        "docs/sandbox": dict(
+            title="API Sandbox",
+            desc=("The A2UI Atomic Catalog API sandbox: test the render API with the production code on a "
+                  "separate allowance of 20 requests per IP per day. No key, no signup."),
+            jsonld=json.dumps({
+                "@context": "https://schema.org", "@type": "TechArticle",
+                "url": f"{BASE}/docs/sandbox/", "headline": "API Sandbox — A2UI Atomic Catalog",
+                "publisher": {"@id": f"{BASE}/#org"},
+            }, indent=2),
+            body=f"""
+<p>The sandbox is a live test environment for the render API. It runs the same code as production, but counts
+requests on its own allowance, so test calls never spend the production one. No API key and no signup.</p>
+<p>Sandbox base URL: <code>https://a2uicatalog.ai/api/sandbox</code></p>
+
+<h2>Try it</h2>
+<pre style="background:#0e1116;color:#c7d1e0;padding:14px 16px;border-radius:8px;overflow-x:auto;"><code>curl -i -X POST https://a2uicatalog.ai/api/sandbox/api/render \\
+  -H "Content-Type: application/json" \\
+  -d '{{"title": "Sandbox test", "blocks": [{{"type": "body", "text": "hello"}}]}}'</code></pre>
+<p>The reply is a complete HTML page. The header <code>X-A2UI-Sandbox: true</code> confirms that the sandbox answered.</p>
+
+<h2>Sandbox endpoints</h2>
+<ul>
+<li><code>GET /api/sandbox</code>: What the sandbox offers, as JSON. Spends nothing.</li>
+<li><code>POST /api/sandbox/api/render</code>: Render one payload to an HTML page.</li>
+<li><code>POST /api/sandbox/api/render/batch</code>: Render several payloads in one call.</li>
+<li><code>POST /api/sandbox/api/render/jobs</code>: Render as a job, then poll its <code>status_url</code>. Sandbox jobs are not visible on the production job route.</li>
+</ul>
+
+<h2>What differs from production</h2>
+<ul>
+<li><strong>Allowance</strong>: 20 requests per IP per day, against 50 in production. The two counters are separate.</li>
+<li><strong>Header</strong>: every sandbox reply carries <code>X-A2UI-Sandbox: true</code>.</li>
+<li><strong>Everything else is the same</strong>: validation, errors, size limits and the rendered HTML. There are no mock replies.</li>
+</ul>
+<p>Over the allowance, the sandbox answers <code>429</code> with <code>Retry-After</code>. The <code>RateLimit</code> and
+<code>RateLimit-Policy</code> headers say how much is left.</p>
+
+<h2>What the sandbox does not cover</h2>
+<p><code>/api/compose</code>, <code>/ask</code>, <code>/api/data</code> and the MCP server have no sandbox copy. The first three
+only read or generate, so a test call costs quota and changes nothing. On the MCP server, every tool that stores, sends or
+deletes something is annotated <code>readOnlyHint: false</code>.</p>
+
+<p>See also: <a href="/docs/">API docs</a>, <a href="/openapi.json">OpenAPI specification</a> (the sandbox is its second
+server) and <a href="/pricing/">limits</a>.</p>"""),
         "auth": dict(
             title="Authentication &amp; Security Docs",
             desc="A2UI Atomic Catalog authentication docs: unauthenticated MCP/REST access, rate limits, and enterprise OAuth.",

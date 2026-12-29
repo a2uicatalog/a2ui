@@ -177,6 +177,32 @@ def _paths(n_atoms):
                     "application/json": {"schema": {"$ref": "#/components/schemas/JsonRpcResponse"}}}}},
             },
         },
+        # A metered GET with no parameters: agents (and Ora's rate-limit-headers check) can read the RateLimit
+        # headers here without spending a call. Production server only: it IS the sandbox server's address.
+        "/api/sandbox": {"servers": [{"url": BASE, "description": "Production"}], "get": {
+            "tags": ["render"], "operationId": "describeSandbox",
+            "summary": "Sandbox description and remaining sandbox allowance",
+            "description": ("What the sandbox server offers. The RateLimit headers report the caller's "
+                            "remaining sandbox allowance (20 render requests per IP per day); this GET "
+                            "spends none of it. Guide: https://a2uicatalog.ai/docs/sandbox/"),
+            "responses": {"200": {
+                "description": "Sandbox description",
+                "headers": {"X-API-Version": {"$ref": "#/components/headers/ApiVersion"},
+                            "Deprecation": {"$ref": "#/components/headers/Deprecation"},
+                            "Sunset": {"$ref": "#/components/headers/Sunset"},
+                            "X-RateLimit-Limit": {"$ref": "#/components/headers/XRateLimitLimit"},
+                            "X-RateLimit-Remaining": {"$ref": "#/components/headers/XRateLimitRemaining"},
+                            "RateLimit-Policy": {"$ref": "#/components/headers/RateLimitPolicy"},
+                            "RateLimit": {"$ref": "#/components/headers/RateLimit"}},
+                "content": {"application/json": {"schema": {
+                    "type": "object", "required": ["ok", "sandbox", "sandbox_routes", "daily_allowance_per_ip"],
+                    "properties": {
+                        "ok": {"type": "boolean"}, "sandbox": {"type": "boolean"},
+                        "description": {"type": "string"},
+                        "sandbox_routes": {"type": "array", "items": {"type": "string"}},
+                        "daily_allowance_per_ip": {"type": "integer"},
+                        "documentation": {"type": "string", "format": "uri"},
+                        "openapi": {"type": "string", "format": "uri"}}}}}}}}},
         "/spec.json": {"get": {
             "tags": ["catalog"], "operationId": "getCatalogSpec",
             "summary": "Full atom vocabulary",
@@ -690,7 +716,7 @@ LLMS_TXT = """# A2UI Catalog (the A2UI Atomic Catalog)
 - [Developer portal]({base}/developers/): Human and agent developer portal, integration guide, REST surfaces, code samples, and self-hosting runbooks.
 - [SDKs & client libraries]({base}/sdks/): Official SDK documentation, npm CLI package, Agent Skills, and client code generators.
 - [API docs]({base}/docs/): API documentation for REST endpoints (/api/render, /api/compose, /ask), request/response schemas, and error shapes.
-- [Sandbox and test mode]({base}/docs/#sandbox): Sandbox server https://a2uicatalog.ai/api/sandbox serves /api/render, /batch and /jobs (e.g. POST https://a2uicatalog.ai/api/sandbox/api/render) with the same code on its own 20/day allowance, so tests never spend the production one. Production is also safe to test against: the REST endpoints hold no production data: /api/render, /api/render/batch, /api/render/jobs, /api/compose and /api/data are side-effect free, so a test call against production cannot change anything; its only cost is quota. To try payloads by hand, use the MCP Apps playground at https://a2uicatalog.ai/surfaces/mcp-apps. MCP tools that store, send or delete are annotated `readOnlyHint: false`; the rest are safe to call while building.
+- [Sandbox and test mode]({base}/docs/sandbox/): Sandbox server https://a2uicatalog.ai/api/sandbox serves /api/render, /batch and /jobs (e.g. POST https://a2uicatalog.ai/api/sandbox/api/render) with the same code on its own 20/day allowance, so tests never spend the production one. Production is also safe to test against: the REST endpoints hold no production data: /api/render, /api/render/batch, /api/render/jobs, /api/compose and /api/data are side-effect free, so a test call against production cannot change anything; its only cost is quota. To try payloads by hand, use the MCP Apps playground at https://a2uicatalog.ai/surfaces/mcp-apps. MCP tools that store, send or delete are annotated `readOnlyHint: false`; the rest are safe to call while building.
 - [OpenAPI spec]({base}/openapi.json): Full OpenAPI 3.1 specification for all endpoints and schemas.
 - [Auth docs]({base}/auth/): Authentication documentation, enterprise OAuth discovery metadata, and public unauthenticated access policies.
 - [Auth & rate limits]({base}/.well-known/agent-auth.md): No API key or signup — the actual per-tool call limits.

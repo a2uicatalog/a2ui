@@ -15,7 +15,7 @@ Primary integration surface: [the MCP server at https://a2uicatalog.ai/mcp](http
 
 ## Sandbox and test mode
 
-Sandbox server: `https://a2uicatalog.ai/api/sandbox`. It serves the render routes with the same code on its own allowance of 20 requests per IP per day, so test calls never spend the production one: `POST https://a2uicatalog.ai/api/sandbox/api/render`, `.../api/render/batch` and `.../api/render/jobs`. Every reply carries `X-A2UI-Sandbox: true`.
+Sandbox server: `https://a2uicatalog.ai/api/sandbox`. It serves the render routes with the same code on its own allowance of 20 requests per IP per day, so test calls never spend the production one: `POST https://a2uicatalog.ai/api/sandbox/api/render`, `.../api/render/batch` and `.../api/render/jobs`. Every reply carries `X-A2UI-Sandbox: true`. Guide: [API sandbox](https://a2uicatalog.ai/docs/sandbox/).
 
 Production is also safe to test against: the REST endpoints hold no production data: /api/render, /api/render/batch, /api/render/jobs, /api/compose and /api/data are side-effect free, so a test call against production cannot change anything; its only cost is quota. To try payloads by hand, use the MCP Apps playground at [a2uicatalog.ai/surfaces/mcp-apps](https://a2uicatalog.ai/surfaces/mcp-apps/). On the MCP server, every tool that stores, sends or deletes something is annotated `readOnlyHint: false`; the read-only tools are safe to call freely while building an integration.
 
