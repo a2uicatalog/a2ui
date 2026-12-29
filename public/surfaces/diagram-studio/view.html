@@ -3704,7 +3704,7 @@ return { PALETTES: PALETTES, GraphSynthesizer: GraphSynthesizer, SugiyamaLayoutE
   setTimeout(size, 120);
   setTimeout(sendInitialized, 500);
   post({ jsonrpc: "2.0", id: initId, method: "ui/initialize", params: { capabilities: {}, protocolVersion: "2026-01-26",
-        clientInfo: { name: "diagram-studio-view", version: "2" }, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] } } });
+        clientInfo: { name: "diagram-studio-view", version: "2" }, appInfo: { name: "diagram-studio-view", version: "2" }, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] } } });
 })();
 </script>
 </body>

@@ -7,12 +7,12 @@
    "core_sha256": "eb44aab3e44223942a4d9bf75884c582684eab1b8e99a00c4e1529fcd1fc7051",
    "css_sha256": "e11f47d72fa277a4706238764ef1895547bc81c50e8c1ac04e55c15ad26fabc8",
    "file": "a2ui-vue.json",
-   "file_sha256": "641b58854b74ba61767c191925e3a91d7b426a1ea432e89a1769927e3409eba4",
-   "measured_date": "2026-12-28",
+   "file_sha256": "24e10762cba3fbe5729235d770c5ab8b5d809551e7643c7c99d88457d501c2f3",
+   "measured_date": "2026-12-29",
    "measured_on": "preview-unmerged",
-   "renderer_bundle_sha256": "4032c8ef74ab178a0024f9acc9ceb9d568ad8502300d4ed5213bebad7e529834",
+   "renderer_bundle_sha256": "6113d0af3e6167c013e7f855f80c0a507653319aef441a795a402e22188b81f0",
    "renderer_version": "a2ui-vue 0.9.5 (Vue 3.5.13, web_core 0.9.1)",
-   "run_id": "a2ui-vue-det-ab-20261228"
+   "run_id": "a2ui-vue-det-ab-20261229"
   },
   "angular": {
    "atoms_total": 576,
@@ -21,12 +21,12 @@
    "core_sha256": "eb44aab3e44223942a4d9bf75884c582684eab1b8e99a00c4e1529fcd1fc7051",
    "css_sha256": "e11f47d72fa277a4706238764ef1895547bc81c50e8c1ac04e55c15ad26fabc8",
    "file": "angular.json",
-   "file_sha256": "ed8a6525a04d4ec94279824a6f15a796cc2ed970313565aa58d06d0a813b7b42",
-   "measured_date": "2026-12-28",
+   "file_sha256": "b8f78d928e79950f4cecf2ac79d56f37131cc810613986f929bdd3dc6b064d8d",
+   "measured_date": "2026-12-29",
    "measured_on": "preview-unmerged",
-   "renderer_bundle_sha256": "4032c8ef74ab178a0024f9acc9ceb9d568ad8502300d4ed5213bebad7e529834",
+   "renderer_bundle_sha256": "6113d0af3e6167c013e7f855f80c0a507653319aef441a795a402e22188b81f0",
    "renderer_version": "@a2ui/angular 0.14.0 (web_core 0.15.0)",
-   "run_id": "angular-det-ab-20261228"
+   "run_id": "angular-det-ab-20261229"
   },
   "compose": {
    "atoms_total": 576,
@@ -49,12 +49,12 @@
    "core_sha256": "eb44aab3e44223942a4d9bf75884c582684eab1b8e99a00c4e1529fcd1fc7051",
    "css_sha256": "e11f47d72fa277a4706238764ef1895547bc81c50e8c1ac04e55c15ad26fabc8",
    "file": "copilotkit.json",
-   "file_sha256": "b6091daef0fb5e009c7b59c0770f5f3a807ee006f0401239a6835b2b032927e1",
-   "measured_date": "2026-12-28",
+   "file_sha256": "3ed0c90c31e3e57d16246c9c4eb5560f56872dfba7706cd7966f3775560bdad4",
+   "measured_date": "2026-12-29",
    "measured_on": "preview-unmerged",
-   "renderer_bundle_sha256": "4032c8ef74ab178a0024f9acc9ceb9d568ad8502300d4ed5213bebad7e529834",
+   "renderer_bundle_sha256": "6113d0af3e6167c013e7f855f80c0a507653319aef441a795a402e22188b81f0",
    "renderer_version": "@copilotkit/a2ui-renderer 1.87.0 (A2UI 1.0, web_core 0.15.0)",
-   "run_id": "copilotkit-1.87.0-det-ab-20261228"
+   "run_id": "copilotkit-1.87.0-det-ab-20261229"
   },
   "flutter": {
    "atoms_total": 576,
@@ -77,12 +77,12 @@
    "core_sha256": "eb44aab3e44223942a4d9bf75884c582684eab1b8e99a00c4e1529fcd1fc7051",
    "css_sha256": "e11f47d72fa277a4706238764ef1895547bc81c50e8c1ac04e55c15ad26fabc8",
    "file": "lit.json",
-   "file_sha256": "2a8d4a7010ae380abb536db1ee023cb77bd2e6f96f85e3db825df6effb35265a",
-   "measured_date": "2026-12-28",
+   "file_sha256": "38f30029f1bad547052a925bb7064b8696ec4e5a820066de07e4d72b2b3878c3",
+   "measured_date": "2026-12-29",
    "measured_on": "preview-unmerged",
-   "renderer_bundle_sha256": "4032c8ef74ab178a0024f9acc9ceb9d568ad8502300d4ed5213bebad7e529834",
+   "renderer_bundle_sha256": "6113d0af3e6167c013e7f855f80c0a507653319aef441a795a402e22188b81f0",
    "renderer_version": "@a2ui/lit 0.15.0 (web_core 0.15.0)",
-   "run_id": "lit-det-ab-20261228"
+   "run_id": "lit-det-ab-20261229"
   },
   "react": {
    "atoms_total": 576,
@@ -91,12 +91,12 @@
    "core_sha256": "eb44aab3e44223942a4d9bf75884c582684eab1b8e99a00c4e1529fcd1fc7051",
    "css_sha256": "e11f47d72fa277a4706238764ef1895547bc81c50e8c1ac04e55c15ad26fabc8",
    "file": "react.json",
-   "file_sha256": "ec5c84e6250e8b4f63f99311a7dd2bbf3f7ef4dd54e6fcc3c62f579e8d61d74b",
-   "measured_date": "2026-12-28",
+   "file_sha256": "dfdb3f0cad91dff1dd23de8c22f91c2a84826d3db540c6bca8ddd3e30b131c25",
+   "measured_date": "2026-12-29",
    "measured_on": "preview-unmerged",
-   "renderer_bundle_sha256": "4032c8ef74ab178a0024f9acc9ceb9d568ad8502300d4ed5213bebad7e529834",
+   "renderer_bundle_sha256": "6113d0af3e6167c013e7f855f80c0a507653319aef441a795a402e22188b81f0",
    "renderer_version": "@a2ui/react 0.15.0 (web_core 0.15.0)",
-   "run_id": "react-det-ab-20261228"
+   "run_id": "react-det-ab-20261229"
   }
  },
  "schema": "a2ui-renderer-results-manifest/1",
