@@ -651,7 +651,6 @@ HANDSHAKE = """
       capabilities: {},
       protocolVersion: '2026-01-26',
       clientInfo: { name: 'a2ui-catalog-view', version: '1' },
-      appInfo: { name: 'a2ui-catalog-view', version: '1' },
       appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] }
     }
   });
